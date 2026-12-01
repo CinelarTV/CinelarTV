@@ -1,7 +1,7 @@
 import { defineComponent, ref, computed, PropType, onUnmounted, watch, h, render, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
 import ResponsiveImage from './ResponsiveImage';
-import ContentBadge, { ContentBadgeData } from './ContentBadge.vue';
+import ContentBadge, { ContentBadgeData } from './ContentBadge.tsx';
 import type { ContentImages } from '../app/types/image';
 
 interface ContentItem {

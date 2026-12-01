@@ -65,7 +65,10 @@ after_initialize do
         format.html
         format.json {
           render json: {
-            data: result[:contents].as_json(only: %i[id title description banner content_type year], methods: [:available]),
+            data: result[:contents].map { |content|
+              content.as_json(only: %i[id title description banner content_type year], methods: [:available])
+                      .merge("content_badge" => content.content_badge_data)
+            },
             people: result[:people].as_json(only: %i[id name profile_path]),
             categories: result[:categories].as_json(only: %i[id name]),
             meta: result[:meta]

@@ -87,7 +87,7 @@ class ContentBadgeService
         [content_id, ratio] if ratio >= min_ratio
       end
 
-      ratios.sort_by { |_, ratio| -ratio }.first(MAX_PER_RULE).each do |content_id, _|
+      ratios.sort_by { |_, ratio| -ratio }.first(MAX_PER_RULE).map(&:first).each do |content_id|
         next unless available_ids.include?(content_id)
 
         add_candidate!(candidates, content_id, "best_rated", "best_rated", icon: "star")
@@ -102,7 +102,8 @@ class ContentBadgeService
       counts.select { |_, count| count >= min_plays }
             .sort_by { |_, count| -count }
             .first(MAX_PER_RULE)
-            .each do |content_id, _|
+            .map(&:first)
+            .each do |content_id|
         next unless available_ids.include?(content_id)
 
         add_candidate!(candidates, content_id, "trending", "trending", icon: "flame")
@@ -116,7 +117,8 @@ class ContentBadgeService
                      .order(total_views: :desc)
                      .limit(MAX_PER_RULE)
                      .pluck(:content_id, :total_views)
-                     .each do |content_id, _|
+                     .map(&:first)
+                     .each do |content_id|
         next unless available_ids.include?(content_id)
 
         add_candidate!(candidates, content_id, "most_viewed", "most_viewed", icon: "eye")
@@ -161,7 +163,7 @@ class ContentBadgeService
 
     def priority
       configured = setting(:badge_priority, DEFAULT_PRIORITY.join(",")).to_s
-                           .split(",").map(&:strip).reject(&:blank?)
+                                                                       .split(",").map(&:strip).reject(&:blank?)
       configured.presence || DEFAULT_PRIORITY
     end
 

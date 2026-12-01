@@ -57,7 +57,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import CIcon from './c-icon.vue'
-import ContentBadge from './ContentBadge.vue'
+import ContentBadge from './ContentBadge.tsx'
 import ResponsiveImage from './ResponsiveImage'
 
 const props = defineProps({

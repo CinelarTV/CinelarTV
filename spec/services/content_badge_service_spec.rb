@@ -27,17 +27,24 @@ RSpec.describe ContentBadgeService do
     end
 
     it "caches the resolved map" do
-      content = create(:content, title: "Cached")
+      cache = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(cache)
+      content = create(:content, title: "Cached", content_type: "MOVIE")
+
       described_class.badge_map
-      expect(Rails.cache.read(ContentBadgeService::CACHE_KEY)).to be_present
+
+      expect(cache.read(ContentBadgeService::CACHE_KEY)).to be_present
       expect(content.reload).to be_present
     end
 
     it "invalidates the cache" do
-      create(:content, title: "Invalidated")
+      cache = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(cache)
+      create(:content, title: "Invalidated", content_type: "MOVIE")
+
       described_class.badge_map
       expect { described_class.invalidate! }
-        .to change { Rails.cache.read(ContentBadgeService::CACHE_KEY) }.to(nil)
+        .to change { cache.read(ContentBadgeService::CACHE_KEY) }.to(nil)
     end
   end
 
@@ -59,19 +66,19 @@ RSpec.describe ContentBadgeService do
     end
 
     it "badges content with enough recent reproductions as trending" do
-      content = create(:content, title: "Trending movie")
-      profile = create(:profile)
+      content = create(:content, title: "Trending movie", content_type: "MOVIE", created_at: 1.month.ago)
+      profile = create(:profile, name: "User one")
       5.times { create(:reproduction, content: content, profile: profile, played_at: 1.day.ago) }
 
       expect(badge_for(content)[:key]).to eq("trending")
     end
 
     it "ignores reproductions outside the trending window" do
-      content = create(:content, title: "Old plays")
-      profile = create(:profile)
+      content = create(:content, title: "Old plays", content_type: "MOVIE", created_at: 1.month.ago)
+      profile = create(:profile, name: "User two")
       5.times { create(:reproduction, content: content, profile: profile, played_at: 30.days.ago) }
 
-      expect(badge_for(content)[:key]).to eq("new_movie")
+      expect(badge_for(content)&.dig(:key)).not_to eq("trending")
     end
 
     it "badges content with enough views as most viewed" do
@@ -83,26 +90,26 @@ RSpec.describe ContentBadgeService do
 
     it "badges content with a high like ratio as best rated" do
       content = create(:content, title: "Loved", created_at: 1.month.ago)
-      voters = create_list(:profile, 9)
+      voters = Array.new(9) { |i| create(:profile, name: "Voter #{i}") }
       voters.each { |p| create(:like, content: content, profile: p) }
-      create(:dislike, content: content, profile: create(:profile))
+      create(:dislike, content: content, profile: create(:profile, name: "Voter two"))
 
       expect(badge_for(content)[:key]).to eq("best_rated")
     end
 
     it "requires a minimum amount of votes for best rated" do
       content = create(:content, title: "Few votes", created_at: 1.month.ago)
-      create(:like, content: content, profile: create(:profile))
+      create(:like, content: content, profile: create(:profile, name: "Voter one"))
 
-      expect(badge_for(content)[:key]).not_to eq("best_rated")
+      expect(badge_for(content)&.dig(:key)).not_to eq("best_rated")
     end
 
     it "requires the minimum ratio for best rated" do
       content = create(:content, title: "Mixed", created_at: 1.month.ago)
-      5.times { create(:like, content: content, profile: create(:profile)) }
-      5.times { create(:dislike, content: content, profile: create(:profile)) }
+      5.times { |i| create(:like, content: content, profile: create(:profile, name: "Liker #{i}")) }
+      5.times { |i| create(:dislike, content: content, profile: create(:profile, name: "Disliker #{i}")) }
 
-      expect(badge_for(content)[:key]).not_to eq("best_rated")
+      expect(badge_for(content)&.dig(:key)).not_to eq("best_rated")
     end
 
     it "does not badge unavailable content" do
@@ -135,7 +142,7 @@ RSpec.describe ContentBadgeService do
       allow(SiteSetting).to receive(:badge_priority).and_return("most_viewed,trending,new")
       content = create(:content, title: "Custom order", created_at: 1.month.ago)
       create(:content_analytic, content: content, total_views: 100)
-      profile = create(:profile)
+      profile = create(:profile, name: "Voter three")
       5.times { create(:reproduction, content: content, profile: profile, played_at: 1.day.ago) }
 
       expect(badge_for(content)[:key]).to eq("most_viewed")

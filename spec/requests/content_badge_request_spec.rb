@@ -15,7 +15,7 @@ RSpec.describe "Catalog content badges", type: :request do
       content = create(:content, title: "The Matrix", content_type: "MOVIE", available: true)
       create(:content_badge, content: content, label: "Estreno", badge_type: "availability")
 
-      get "/search.json", params: { query: "Matrix" }
+      get "/search.json", params: { query: "Matrix" }, headers: { "HTTP_USER_AGENT" => "RSpec" }
 
       expect(response).to have_http_status(:success)
       item = JSON.parse(response.body)["data"].find { |i| i["id"] == content.id }
@@ -28,7 +28,7 @@ RSpec.describe "Catalog content badges", type: :request do
     it "exposes the resolved content badge" do
       content = create(:content, title: "Badge detail", available: true)
 
-      get "/contents/#{content.id}.json"
+      get "/contents/#{content.id}.json", headers: { "HTTP_USER_AGENT" => "RSpec" }
 
       expect(response).to have_http_status(:success)
       badge = JSON.parse(response.body)["content_badge"]

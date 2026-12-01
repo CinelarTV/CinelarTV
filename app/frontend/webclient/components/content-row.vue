@@ -3,7 +3,7 @@ import { defineComponent, ref, computed, onMounted, onUnmounted, PropType, getCu
 import { RouterLink } from 'vue-router';
 import ExpandableContentCard from './ExpandableContentCard.tsx';
 import ResponsiveImage from './ResponsiveImage';
-import ContentBadge from './ContentBadge.vue';
+import ContentBadge from './ContentBadge.tsx';
 import type { ContentImages } from '../app/types/image';
 
 interface ContentItem {

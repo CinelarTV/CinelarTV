@@ -31,7 +31,7 @@ class ContentsController < ApplicationController
           data: result[:contents].map { |content|
             content.as_json(only: %i[id title description banner content_type year], methods: [:available])
                     .merge("content_badge" => content.content_badge_data)
-          }.as_json,
+          },
           people: result[:people].as_json(only: %i[id name profile_path]),
           categories: result[:categories].as_json(only: %i[id name]),
           meta: result[:meta]
