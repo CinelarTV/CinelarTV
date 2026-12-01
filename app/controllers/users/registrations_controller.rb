@@ -6,7 +6,6 @@ module Users
 
     def new
       build_resource({})
-      resource.build_profile
       respond_with resource
     end
 
