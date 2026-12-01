@@ -181,6 +181,30 @@ pt-BR:
             useful if you want to add custom data to the API, such as the
             version of your application"
           title: "API custom data"
+        badge_best_rated_min_ratio:
+          description: "Porcentaje mínimo de votos positivos para o selo «Bem avaliado»"
+          title: "Bem avaliado: avaliação mínima"
+        badge_best_rated_min_votes:
+          description: "Número mínimo de curtidas e não curtidas para o selo «Bem avaliado»"
+          title: "Bem avaliado: votos mínimos"
+        badge_most_viewed_min_views:
+          description: "Visualizações mínimas para o selo «Mais visualizações»"
+          title: "Mais visualizações: mínimo"
+        badge_new_days:
+          description: "Número de dias em que um título é considerado novo"
+          title: "Selo de novidade: dias"
+        badge_priority:
+          description: "Prioridade dos selos separada por vírgulas; vence o primeiro disponível. Valores: manual, best_rated, trending, most_viewed, new"
+          title: "Prioridade dos selos"
+        badge_trending_days:
+          description: "Janela em dias usada para detectar tendências"
+          title: "Tendências: janela (dias)"
+        badge_trending_min_plays:
+          description: "Reproduções mínimas na janela para o selo «Tendências»"
+          title: "Tendências: reproduções mínimas"
+        enable_auto_content_badges:
+          description: "Calcula selos automáticos (bem avaliado, tendências, mais visualizações e novidades) a partir das métricas do catálogo"
+          title: "Ativar selos automáticos"
         background_color:
           description: "The background color of the application, this will be the color of
             the splash screen and the background of the application"
@@ -481,6 +505,12 @@ pt-BR:
       chunk_loading_error: "An error ocurred when loading next page.
 
         \ Please reload"
+    badges:
+      best_rated: "Bem avaliado"
+      most_viewed: "Mais visualizações"
+      new_movie: "Novo filme"
+      new_tvshow: "Nova série"
+      trending: "Tendências"
     home:
       added_recently: "Added recently"
       because_you_liked: "Because you liked %{title}"

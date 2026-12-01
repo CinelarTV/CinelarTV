@@ -184,6 +184,30 @@ es:
             dispositivos. Esto puede resultar útil si quieres añadir datos
             personalizados a la API, como la versión de tu aplicación"
           title: "Datos personalizados de la API"
+        badge_best_rated_min_ratio:
+          description: "Porcentaje mínimo de votos positivos para mostrar el badge «Mejor valorado»"
+          title: "Mejor valorado: valoración mínima"
+        badge_best_rated_min_votes:
+          description: "Número mínimo de me gusta y no me gusta para mostrar el badge «Mejor valorado»"
+          title: "Mejor valorado: votos mínimos"
+        badge_most_viewed_min_views:
+          description: "Visualizaciones mínimas para mostrar el badge «Más visualizaciones»"
+          title: "Más visualizaciones: mínimo"
+        badge_new_days:
+          description: "Número de días que un título se considera nuevo"
+          title: "Badge de novedad: días"
+        badge_priority:
+          description: "Prioridad de los badges separada por comas; gana el primero disponible. Valores: manual, best_rated, trending, most_viewed, new"
+          title: "Prioridad de badges"
+        badge_trending_days:
+          description: "Ventana en días utilizada para detectar tendencias"
+          title: "Tendencias: ventana (días)"
+        badge_trending_min_plays:
+          description: "Reproducciones mínimas en la ventana para mostrar el badge «Tendencias»"
+          title: "Tendencias: reproducciones mínimas"
+        enable_auto_content_badges:
+          description: "Calcula badges automáticos (mejor valorado, tendencias, más visualizaciones y novedades) a partir de las métricas del catálogo"
+          title: "Activar badges automáticos"
         background_color:
           description: "El color de fondo de la aplicación, será el color de la pantalla
             de carga y el fondo de la aplicación"
@@ -491,6 +515,12 @@ es:
       updated_at: "Actualizado el"
     errors:
       chunk_loading_error: "Se produjo un error al cargar la página siguiente. Por favor, recargue."
+    badges:
+      best_rated: "Mejor valorado"
+      most_viewed: "Más visualizaciones"
+      new_movie: "Nueva película"
+      new_tvshow: "Nueva serie"
+      trending: "Tendencias"
     home:
       added_recently: "Añadido recientemente"
       because_you_liked: "Porque te gustó %{title}"

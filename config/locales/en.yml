@@ -192,6 +192,30 @@ en:
             useful if you want to add custom data to the API, such as the
             version of your application"
           title: "API custom data"
+        badge_best_rated_min_ratio:
+          description: "Minimum percentage of positive votes required for the 'Best rated' badge"
+          title: "Best rated badge: minimum rating"
+        badge_best_rated_min_votes:
+          description: "Minimum number of likes and dislikes required for the 'Best rated' badge"
+          title: "Best rated badge: minimum votes"
+        badge_most_viewed_min_views:
+          description: "Minimum views required for the 'Most viewed' badge"
+          title: "Most viewed badge: minimum views"
+        badge_new_days:
+          description: "Number of days a title is considered new"
+          title: "New badge: days"
+        badge_priority:
+          description: "Comma-separated badge priority; the first available one wins. Allowed values: manual, best_rated, trending, most_viewed, new"
+          title: "Badge priority"
+        badge_trending_days:
+          description: "Window in days used to detect trending content"
+          title: "Trending badge: window (days)"
+        badge_trending_min_plays:
+          description: "Minimum plays in the window required for the 'Trending' badge"
+          title: "Trending badge: minimum plays"
+        enable_auto_content_badges:
+          description: "Compute automatic badges (best rated, trending, most viewed and new) from catalog metrics"
+          title: "Enable automatic content badges"
         background_color:
           description: "The background color of the application, this will be the color of
             the splash screen and the background of the application"
@@ -498,6 +522,12 @@ en:
       chunk_loading_error: "An error ocurred when loading next page.
 
         \ Please reload"
+    badges:
+      best_rated: "Best rated"
+      most_viewed: "Most watched"
+      new_movie: "New movie"
+      new_tvshow: "New series"
+      trending: "Trending"
     home:
       added_recently: "Added recently"
       because_you_liked: "Because you liked %{title}"
