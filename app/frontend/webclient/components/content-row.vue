@@ -3,6 +3,7 @@ import { defineComponent, ref, computed, onMounted, onUnmounted, PropType, getCu
 import { RouterLink } from 'vue-router';
 import ExpandableContentCard from './ExpandableContentCard.tsx';
 import ResponsiveImage from './ResponsiveImage';
+import ContentBadge from './ContentBadge.vue';
 import type { ContentImages } from '../app/types/image';
 
 interface ContentItem {
@@ -18,6 +19,14 @@ interface ContentItem {
     duration?: number;
     progress?: number;
     isNew?: boolean;
+    content_badge?: {
+        key?: string;
+        badge_type: string;
+        label: string;
+        icon?: string;
+        color?: string;
+        source?: 'manual' | 'automatic';
+    } | null;
 }
 
 declare module 'vue' {
@@ -31,6 +40,7 @@ export default defineComponent({
     components: {
         ExpandableContentCard,
         ResponsiveImage,
+        ContentBadge,
     },
     props: {
         title: {
@@ -229,7 +239,10 @@ export default defineComponent({
                             </div>
 
                             <!-- Badges -->
-                            <div v-if="item.isNew" class="absolute top-2 left-2">
+                            <div v-if="item.content_badge" class="absolute top-2 left-2 max-w-[calc(100%-1rem)]">
+                                <ContentBadge :badge="item.content_badge" />
+                            </div>
+                            <div v-else-if="item.isNew" class="absolute top-2 left-2">
                                 <span class="text-[9px] font-medium px-1.5 py-0.5 rounded bg-white/15 text-white border border-white/25 backdrop-blur-sm leading-none">
                                     NUEVO
                                 </span>

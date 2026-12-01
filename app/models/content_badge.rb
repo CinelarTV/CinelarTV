@@ -11,6 +11,7 @@ class ContentBadge < ApplicationRecord
   scope :ordered, -> { order(:position) }
 
   before_save :deactivate_if_expired
+  after_commit :invalidate_badge_cache, on: %i[create update destroy]
 
   private
 
@@ -18,5 +19,11 @@ class ContentBadge < ApplicationRecord
     return unless expires_at.present? && expires_at <= Time.current
 
     self.active = false
+  end
+
+  # Los badges manuales tienen prioridad, así que cualquier cambio debe
+  # forzar el recálculo de los badges mostrados en el catálogo.
+  def invalidate_badge_cache
+    ContentBadgeService.invalidate!
   end
 end

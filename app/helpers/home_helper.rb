@@ -3,6 +3,8 @@
 module HomeHelper
   def homepage_data
     @homepage_data ||= begin
+      preload_content_badges
+
       ids_set = liked_content_ids
       include_trailers = params[:include_trailers] == "true"
 
@@ -60,6 +62,23 @@ module HomeHelper
   end
 
   private
+
+  # Carga una sola vez el mapa de badges para todas las secciones de la home.
+  def preload_content_badges
+    return if defined?(@content_badges)
+
+    @content_badges = ContentBadgeService.badge_map
+  end
+
+  def badge_for_content(content)
+    preload_content_badges
+    badge = @content_badges[content.id.to_s]
+    return nil unless badge
+
+    return badge if badge[:source] == "manual"
+
+    badge.merge(label: I18n.t("js.badges.#{badge[:key]}", default: badge[:label]))
+  end
 
   def allowed_variants
     @allowed_variants ||= begin
@@ -142,7 +161,7 @@ module HomeHelper
       # 2. Aplicamos diversificación por géneros sobre los candidatos seleccionados
       selected_ids = apply_banner_diversity(candidate_ids, limit: 10)
 
-      contents_by_id = Content.where(id: selected_ids).includes(:image_variants).index_by(&:id)
+      contents_by_id = Content.where(id: selected_ids).includes(:image_variants, :content_badges).index_by(&:id)
       selected_ids.filter_map { |id| contents_by_id[id] }
                   .map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
     end
@@ -164,7 +183,7 @@ module HomeHelper
                          .limit(10)
                          .pluck(:id)
 
-    contents_by_id = Content.where(id: content_ids).includes(:image_variants).index_by(&:id)
+    contents_by_id = Content.where(id: content_ids).includes(:image_variants, :content_badges).index_by(&:id)
     content_ids.filter_map { |id| contents_by_id[id] }
                .map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
@@ -272,7 +291,7 @@ module HomeHelper
   end
 
   def add_added_recently(liked_ids)
-    Content.added_recently.includes(:image_variants).limit(15).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    Content.added_recently.includes(:image_variants, :content_badges).limit(15).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_recommended_based_on_liked(liked_ids)
@@ -298,13 +317,13 @@ module HomeHelper
   def add_most_viewed(liked_ids)
     return [] unless SiteSetting.enable_most_viewed_section
 
-    Content.most_viewed(15).includes(:image_variants).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    Content.most_viewed(15).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_most_liked(liked_ids)
     return [] unless SiteSetting.enable_most_liked_section
 
-    Content.most_liked(15).includes(:image_variants).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    Content.most_liked(15).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_by_genre(liked_ids)
@@ -350,7 +369,7 @@ module HomeHelper
     return [] if selected_ids_by_category.empty?
 
     contents_by_id = Content.where(id: shown_ids.to_a)
-                            .includes(:image_variants)
+                            .includes(:image_variants, :content_badges)
                             .index_by(&:id)
 
     selected_ids_by_category.filter_map do |category_id, ids|
@@ -364,13 +383,13 @@ module HomeHelper
   end
 
   def add_new_this_week(liked_ids)
-    Content.new_this_week.includes(:image_variants).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    Content.new_this_week.includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_trending(liked_ids)
     return [] unless SiteSetting.enable_trending_section
 
-    Content.trending(15).includes(:image_variants).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    Content.trending(15).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_continue_watching(_liked_ids)
@@ -525,10 +544,7 @@ module HomeHelper
     backdrop = content.image_variants_for("backdrop", only: allowed_variants)
     logo = content.image_variants_for("logo", only: allowed_variants)
 
-    badge = content.active_badge
-    badge_data = if badge
-      { badge_type: badge.badge_type, label: badge.label, icon: badge.icon, color: badge.color }
-    end
+    badge = badge_for_content(content)
 
     {
       id: content.id,
@@ -540,7 +556,7 @@ module HomeHelper
       cover_resized: poster.dig("medium", "webp"),
       liked: liked_content_ids.include?(content.id),
       disliked: disliked_content_ids.include?(content.id),
-      content_badge: badge_data,
+      content_badge: badge,
       images: {
         poster: poster,
         backdrop: backdrop,

@@ -129,8 +129,30 @@ class Content < ApplicationRecord
     content_rating || rating_from_first_episode
   end
 
+  # Badge efectivo del contenido: el manual tiene prioridad; si no hay,
+  # se resuelve el badge automático (mejor valorado, tendencias, etc.).
   def active_badge
     content_badges.active.ordered.first
+  end
+
+  def resolved_badge
+    active_badge || ContentBadgeService.badge_for(self)
+  end
+
+  # Hash listo para serializar (mismo contrato que ContentSerializer#content_badge).
+  def content_badge_data
+    badge = resolved_badge
+    return nil unless badge
+    return badge if badge.is_a?(Hash)
+
+    {
+      key: badge.badge_type,
+      badge_type: badge.badge_type,
+      label: badge.label,
+      icon: badge.icon,
+      color: badge.color,
+      source: "manual"
+    }
   end
 
   def effective_descriptors(locale: I18n.locale)

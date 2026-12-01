@@ -1,6 +1,7 @@
 import { defineComponent, ref, computed, PropType, onUnmounted, watch, h, render, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
 import ResponsiveImage from './ResponsiveImage';
+import ContentBadge, { ContentBadgeData } from './ContentBadge.vue';
 import type { ContentImages } from '../app/types/image';
 
 interface ContentItem {
@@ -16,6 +17,7 @@ interface ContentItem {
     duration?: number;
     progress?: number;
     isNew?: boolean;
+    content_badge?: ContentBadgeData | null;
 }
 
 const PORTAL_ID = 'ctv-portal';
@@ -446,7 +448,13 @@ export default defineComponent({
                         </div>
                     )}
 
-                    {props.item.isNew && (
+                    {props.item.content_badge && (
+                        <div class="absolute top-2 left-2 max-w-[calc(100%-1rem)]">
+                            {h(ContentBadge, { badge: props.item.content_badge })}
+                        </div>
+                    )}
+
+                    {!props.item.content_badge && props.item.isNew && (
                         <div class="absolute top-2 left-2">
                             <span class="text-[9px] font-medium px-1.5 py-0.5 rounded bg-white/15 text-white border border-white/25 backdrop-blur-sm leading-none">
                                 NUEVO

@@ -43,7 +43,7 @@ class HomeController < ApplicationController
                  .having("COUNT(contents.id) >= 1")
                  .order(:name)
 
-    content = Content.includes(:categories, :content_analytic)
+    content = Content.includes(:categories, :content_analytic, :content_badges)
 
     content = content.where(content_type: content_type) if content_type.present?
     content = content.joins(:content_categories).where(content_categories: { category_id: category_id }) if category_id.present?
@@ -74,6 +74,7 @@ class HomeController < ApplicationController
         cover_resized: c.image_url_for("poster", variant: "medium"),
         content_type: c.content_type,
         year: c.year, category_ids: c.category_ids,
+        content_badge: c.content_badge_data,
         images: {
           poster: c.image_variants_for("poster", only: allowed),
           backdrop: c.image_variants_for("backdrop", only: allowed)

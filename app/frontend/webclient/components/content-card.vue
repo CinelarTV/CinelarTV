@@ -20,6 +20,10 @@
           <span>PREMIUM</span>
         </div>
 
+        <div class="absolute top-2 left-2 z-10 max-w-[calc(100%-1rem)]" v-if="card.content_badge">
+          <ContentBadge :badge="card.content_badge" />
+        </div>
+
         <div class="recyclerview-card-article__title">
           {{ card.title || 'Sin titulo' }}
         </div>
@@ -53,6 +57,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import CIcon from './c-icon.vue'
+import ContentBadge from './ContentBadge.vue'
 import ResponsiveImage from './ResponsiveImage'
 
 const props = defineProps({

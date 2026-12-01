@@ -1,0 +1,36 @@
+.ctv-content-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 10, 12, 0.72);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(4px);
+}
+
+.ctv-content-badge--md {
+  padding: 3px 8px;
+  font-size: 10px;
+}
+
+.ctv-content-badge__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctv-content-badge--manual {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0b0b0d;
+  border-color: transparent;
+}

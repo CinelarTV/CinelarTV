@@ -162,15 +162,7 @@ class ContentSerializer < ApplicationSerializer
   end
 
   def content_badge
-    badge = object.active_badge
-    return nil unless badge
-
-    {
-      badge_type: badge.badge_type,
-      label: badge.label,
-      icon: badge.icon,
-      color: badge.color
-    }
+    object.content_badge_data
   end
 
   private

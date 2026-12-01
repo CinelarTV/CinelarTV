@@ -114,7 +114,7 @@ class ContentSearchService
       )
     end
 
-    scope.includes(:image_variants, :categories).limit(@per_page).offset((@page - 1) * @per_page)
+    scope.includes(:image_variants, :categories, :content_badges).limit(@per_page).offset((@page - 1) * @per_page)
   end
 
   def tsquery_term(term)
