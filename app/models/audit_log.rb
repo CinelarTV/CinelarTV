@@ -71,6 +71,7 @@ class AuditLog < ApplicationRecord
   validates :result, inclusion: { in: %w[success failure error] }
   validates :ip_address, length: { maximum: 45 }, allow_nil: true
   validates :request_id, length: { maximum: 36 }, allow_nil: true
+  validates :subject, length: { maximum: 255 }, allow_nil: true
 
   # Scopes
   scope :by_user, ->(user) { where(user: user) }

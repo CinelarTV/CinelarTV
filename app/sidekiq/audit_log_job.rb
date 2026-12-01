@@ -8,7 +8,7 @@ class AuditLogJob
   def perform(attrs_json)
     attrs = JSON.parse(attrs_json)
     AuditLog.create!(attrs)
-  rescue ActiveRecord::RecordInvalid => e
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::ValueTooLong => e
     Rails.logger.error("[AuditLog] Failed to create audit log: #{e.message}")
   end
 end

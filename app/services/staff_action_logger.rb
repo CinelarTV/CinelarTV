@@ -313,6 +313,7 @@ class StaffActionLogger
     attrs[:source] ||= "core"
     attrs[:ip_address] ||= extract_ip(attrs.delete(:request))
     attrs[:request_id] ||= extract_request_id(attrs.delete(:request))
+    attrs[:subject] = attrs[:subject].to_s.truncate(255) if attrs.key?(:subject) && !attrs[:subject].nil?
 
     AuditLog.create!(attrs)
   end
