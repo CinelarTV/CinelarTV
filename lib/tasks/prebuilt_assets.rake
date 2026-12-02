@@ -57,7 +57,7 @@ namespace :assets do
   end
 
   desc "Compile, package, and publish prebuilt assets to GitHub Releases"
-  task publish_prebuilt: :environment do
+  task publish_prebuilt: %i[environment generate_generated_frontend_files] do
     repository = PrebuiltAssets.repository
     tag = PrebuiltAssets::Version.release_tag
 
