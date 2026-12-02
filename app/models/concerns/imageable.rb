@@ -59,6 +59,19 @@ module Imageable
     grouped.slice(*Array(only).map(&:to_s))
   end
 
+  # Returns the locale bucket that matched first for the given image type.
+  # Useful to know whether a localized lookup used exact language artwork or a fallback.
+  def image_variant_locale_for(image_type, locale: nil, exact_locale: false)
+    variants = image_variant_rows(image_type)
+    candidates = exact_locale ? [locale.to_s] : locale_candidates(locale)
+
+    candidates.each do |candidate|
+      return candidate.to_s if variants.any? { |row| row.locale.to_s == candidate.to_s }
+    end
+
+    nil
+  end
+
   # Legacy accessor: poster original URL
   def poster_url
     image_url_for("poster")

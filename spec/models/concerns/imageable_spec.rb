@@ -49,4 +49,18 @@ RSpec.describe Imageable do
       expect(content.image_variants_for("backdrop", locale: "en", exact_locale: true)).to be_empty
     end
   end
+
+  describe "#image_variant_locale_for" do
+    it "returns the locale that matched through the fallback chain" do
+      add_backdrop("no_lang", "/neutral.webp")
+      add_backdrop("es", "/spanish.webp")
+
+      expect(content.image_variant_locale_for("backdrop", locale: "es-MX")).to eq("es")
+      expect(content.image_variant_locale_for("backdrop", locale: "de-DE")).to eq(Locale.image_language_for(SiteSetting.default_locale))
+    end
+
+    it "returns nil when no variants exist" do
+      expect(content.image_variant_locale_for("backdrop", locale: "es-MX")).to be_nil
+    end
+  end
 end

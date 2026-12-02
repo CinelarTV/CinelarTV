@@ -45,11 +45,14 @@ class ContentSerializer < ApplicationSerializer
 
   def images
     locale = @options[:locale] || I18n.locale
+    image_locale = Locale.image_language_for(locale)
 
     {
       poster: object.image_variants_for("poster"),
       backdrop: object.image_variants_for("backdrop"),
       localized_backdrop: object.image_variants_for("backdrop", locale: locale),
+      localized_backdrop_locale: object.image_variant_locale_for("backdrop", locale: locale),
+      localized_backdrop_exact: object.image_variants_for("backdrop", locale: image_locale, exact_locale: true),
       logo: object.image_variants_for("logo")
     }
   end
@@ -239,6 +242,8 @@ class ContentSerializer < ApplicationSerializer
         poster: related.image_variants_for("poster"),
         backdrop: related.image_variants_for("backdrop"),
         localized_backdrop: related.image_variants_for("backdrop", locale: @options[:locale] || I18n.locale),
+        localized_backdrop_locale: related.image_variant_locale_for("backdrop", locale: @options[:locale] || I18n.locale),
+        localized_backdrop_exact: related.image_variants_for("backdrop", locale: Locale.image_language_for(@options[:locale] || I18n.locale), exact_locale: true),
         logo: related.image_variants_for("logo")
       }
     }
