@@ -281,6 +281,7 @@ class PlayerController < ApplicationController
 
   def content_available?
     return false if @content.blank?
+    return false if @content.scheduled_launch_at.present? && @content.scheduled_launch_at > Time.current
 
     if @content.content_type == "MOVIE"
       @content.available && @content.video_sources.any? { |vs| vs.trailer != true }
