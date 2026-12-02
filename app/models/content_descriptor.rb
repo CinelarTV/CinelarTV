@@ -15,11 +15,11 @@ class ContentDescriptor < ApplicationRecord
   scope :ordered, -> { order(:category, :severity_level) }
 
   def name_for(locale = I18n.locale)
-    name_translations[locale.to_s] || name_translations["en"] || key
+    Locale.translate(name_translations, locale, key)
   end
 
   def description_for(locale = I18n.locale)
-    description_translations[locale.to_s] || description_translations["en"] || ""
+    Locale.translate(description_translations, locale, "")
   end
 
   def as_json_with_locale(locale: I18n.locale)

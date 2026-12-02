@@ -33,6 +33,24 @@ class UserAccountController < ApplicationController
     end
   end
 
+  def update_locale
+    code = Locale.normalized_code(params[:locale])
+
+    unless code.present? && Locale.enabled_codes.include?(code)
+      return render json: { error: "Idioma no válido" }, status: :unprocessable_entity
+    end
+
+    user = current_user
+    if user.update(locale: code)
+      user.touch
+      CinelarTV.cache.delete("user/#{user.id}")
+      I18n.locale = code.to_sym
+      render json: { locale: code, message: "Idioma actualizado correctamente" }, status: :ok
+    else
+      render json: { error: user.errors.full_messages.first }, status: :unprocessable_entity
+    end
+  end
+
   def linked_accounts
     accounts = current_user.oauth_identities.map do |identity|
       {

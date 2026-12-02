@@ -6,7 +6,14 @@ Rails.application.reloader.to_prepare do
     config.i18n.load_path += Dir[Rails.root.join("config", "locales", "**", "*.{rb,yml}")]
     config.i18n.load_path += Dir[Rails.root.join("plugins", "*", "config", "locales", "**", "*.{rb,yml}")]
     config.i18n.default_locale = SiteSetting.default_locale
-    config.i18n.fallbacks = [:en]
+
+    fallbacks = I18n::Locale::Fallbacks.new(:en)
+    Locale.all.each do |locale|
+      next if locale.fallbacks.empty?
+
+      fallbacks[locale.code.to_sym] = (locale.fallbacks + ["en"]).uniq.map(&:to_sym)
+    end
+    config.i18n.fallbacks = fallbacks
 
 
     config.hosts << [

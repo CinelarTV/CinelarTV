@@ -1,0 +1,114 @@
+# Single source of truth for locales.
+#
+# Seeded from TMDB's /configuration/primary_translations (IETF tags with region).
+# `metadata_language` defaults to the key itself and is used for TMDB text (`language=`).
+# `image_language` defaults to the first ISO-639-1 segment and is used for TMDB images
+# (`include_image_language` / `iso_639_1`) — TMDB does not support regional image
+# languages yet: https://developer.themoviedb.org/docs/image-languages
+#
+# Only entries with `enabled: true` are offered to users/admins.
+
+en:
+  name: English
+  enabled: true
+es:
+  name: Español
+  enabled: true
+  fallbacks: [en]
+es-MX:
+  name: Español (México)
+  enabled: true
+  fallbacks: [es, en]
+pt:
+  name: Português
+  enabled: true
+  fallbacks: [en]
+pt-BR:
+  name: Português (Brasil)
+  enabled: true
+  fallbacks: [pt, en]
+no_lang:
+  name: Sin texto (imagen neutra)
+  metadata_language: xx
+  image_language: no_lang
+  enabled: false
+
+# TMDB primary translations (disabled until explicitly enabled above).
+af-ZA: { name: Afrikaans, enabled: false }
+ar-AE: { name: العربية (الإمارات), enabled: false }
+ar-SA: { name: العربية (السعودية), enabled: false }
+be-BY: { name: Беларуская, enabled: false }
+bg-BG: { name: Български, enabled: false }
+bn-BD: { name: বাংলা, enabled: false }
+ca-ES: { name: Català, enabled: false }
+ch-GU: { name: Chamorro, enabled: false }
+cn-CN: { name: 广州话, enabled: false }
+cs-CZ: { name: Čeština, enabled: false }
+cy-GB: { name: Cymraeg, enabled: false }
+da-DK: { name: Dansk, enabled: false }
+de-AT: { name: Deutsch (Österreich), enabled: false }
+de-CH: { name: Deutsch (Schweiz), enabled: false }
+de-DE: { name: Deutsch, enabled: false }
+el-GR: { name: Ελληνικά, enabled: false }
+en-AU: { name: English (Australia), enabled: false }
+en-CA: { name: English (Canada), enabled: false }
+en-GB: { name: English (UK), enabled: false }
+en-IE: { name: English (Ireland), enabled: false }
+en-NZ: { name: English (New Zealand), enabled: false }
+en-US: { name: English (US), enabled: false }
+eo-EO: { name: Esperanto, enabled: false }
+es-ES: { name: Español (España), enabled: false, fallbacks: [es, en] }
+et-EE: { name: Eesti, enabled: false }
+eu-ES: { name: Euskara, enabled: false }
+fa-IR: { name: فارسی, enabled: false }
+fi-FI: { name: Suomi, enabled: false }
+fr-CA: { name: Français (Canada), enabled: false }
+fr-FR: { name: Français, enabled: false }
+ga-IE: { name: Gaeilge, enabled: false }
+gd-GB: { name: Gàidhlig, enabled: false }
+gl-ES: { name: Galego, enabled: false }
+he-IL: { name: עברית, enabled: false }
+hi-IN: { name: हिन्दी, enabled: false }
+hr-HR: { name: Hrvatski, enabled: false }
+hu-HU: { name: Magyar, enabled: false }
+id-ID: { name: Bahasa Indonesia, enabled: false }
+it-IT: { name: Italiano, enabled: false }
+ja-JP: { name: 日本語, enabled: false }
+ka-GE: { name: ქართული, enabled: false }
+kk-KZ: { name: Қазақша, enabled: false }
+kn-IN: { name: ಕನ್ನಡ, enabled: false }
+ko-KR: { name: 한국어, enabled: false }
+ky-KG: { name: Кыргызча, enabled: false }
+lt-LT: { name: Lietuvių, enabled: false }
+lv-LV: { name: Latviešu, enabled: false }
+ml-IN: { name: മലയാളം, enabled: false }
+mr-IN: { name: मराठी, enabled: false }
+ms-MY: { name: Bahasa Melayu, enabled: false }
+ms-SG: { name: Bahasa Melayu (Singapura), enabled: false }
+nb-NO: { name: Norsk bokmål, enabled: false }
+nl-BE: { name: Nederlands (België), enabled: false }
+nl-NL: { name: Nederlands, enabled: false }
+no-NO: { name: Norsk, enabled: false }
+pa-IN: { name: ਪੰਜਾਬੀ, enabled: false }
+pl-PL: { name: Polski, enabled: false }
+pt-PT: { name: Português (Portugal), enabled: false, fallbacks: [pt, en] }
+ro-RO: { name: Română, enabled: false }
+ru-RU: { name: Русский, enabled: false }
+si-LK: { name: සිංහල, enabled: false }
+sk-SK: { name: Slovenčina, enabled: false }
+sl-SI: { name: Slovenščina, enabled: false }
+sq-AL: { name: Shqip, enabled: false }
+sr-RS: { name: Српски, enabled: false }
+sv-SE: { name: Svenska, enabled: false }
+ta-IN: { name: தமிழ், enabled: false }
+te-IN: { name: తెలుగు, enabled: false }
+th-TH: { name: ไทย, enabled: false }
+tl-PH: { name: Tagalog, enabled: false }
+tr-TR: { name: Türkçe, enabled: false }
+uk-UA: { name: Українська, enabled: false }
+vi-VN: { name: Tiếng Việt, enabled: false }
+zh-CN: { name: 简体中文, enabled: false }
+zh-HK: { name: 繁體中文 (香港), enabled: false }
+zh-SG: { name: 简体中文 (新加坡), enabled: false }
+zh-TW: { name: 繁體中文 (台灣), enabled: false }
+zu-ZA: { name: isiZulu, enabled: false }

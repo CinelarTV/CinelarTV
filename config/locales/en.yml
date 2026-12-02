@@ -691,6 +691,8 @@ en:
     preferences:
       title: "Preferences"
       description: "Manage your user preferences"
+      language: "Language"
+      language_hint: "Choose the language used for the interface and titles."
       loading: "Loading preferences..."
       saving: "Saving..."
       save: "Save changes"

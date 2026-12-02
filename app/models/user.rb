@@ -21,6 +21,7 @@ class User < ApplicationRecord
 
   validates :username, presence: true, uniqueness: true, length: { minimum: 3, maximum: 20 }, unless: :system_user?
   validate :validate_username_format, unless: :system_user?
+  validates :locale, inclusion: { in: ->(_user) { Locale.enabled_codes } }, allow_blank: true
 
   # --- System User ---
   def self.system_user

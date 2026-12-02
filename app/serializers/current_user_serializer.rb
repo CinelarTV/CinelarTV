@@ -12,7 +12,8 @@ class CurrentUserSerializer < ApplicationSerializer
              :created_at,
              :updated_at,
              :confirmed,
-             :confirmation_deadline
+             :confirmation_deadline,
+             :locale
 
   attribute :is_subscribed, if: :include_subscription?
   attribute :subscription, if: :include_subscription?

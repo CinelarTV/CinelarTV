@@ -9,8 +9,25 @@ import { useSiteSettings } from '../app/services/site-settings'
 import { PiniaStore } from '../app/lib/Pinia'
 const { siteSettings } = useSiteSettings(PiniaStore)
 
-// TODO: Locale should be set by the user using preferences
-I18n.locale = siteSettings?.default_locale
+let preloaded = {}
+try {
+    const element = document.getElementById('data-preloaded')
+    preloaded = element?.dataset?.preloaded ? JSON.parse(element.dataset.preloaded) : {}
+} catch (error) {
+    console.warn('Could not read preloaded locale data', error)
+}
+
+// Regional locales without their own translation file inherit the base language
+// (es-MX -> es) until a dedicated locale file is added to config/locales.
+for (const entry of preloaded.Locales || []) {
+    const code = typeof entry === 'string' ? entry : entry?.code
+    if (code && !I18n.translations[code]) {
+        const base = code.split('-')[0]
+        if (I18n.translations[base]) I18n.translations[code] = I18n.translations[base]
+    }
+}
+
+I18n.locale = preloaded.currentUser?.locale || siteSettings?.default_locale || 'en'
 I18n.defaultLocale = 'en'
 I18n.fallbacks = true
 

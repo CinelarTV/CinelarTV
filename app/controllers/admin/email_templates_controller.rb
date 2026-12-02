@@ -4,7 +4,7 @@ module Admin
   class EmailTemplatesController < BaseController
     include ActionView::Helpers::SanitizeHelper
 
-    AVAILABLE_LOCALES = %w[en es pt-BR].freeze
+    AVAILABLE_LOCALES = Locale.enabled_codes.freeze
 
     SAMPLE_DATA = {
       "username" => "John Doe",

@@ -97,6 +97,9 @@ pt-BR:
       unauthenticated: "You need to sign in or sign up before continuing."
       unconfirmed: "You have to confirm your email address before continuing."
   js:
+    preferences:
+      language: "Idioma"
+      language_hint: "Escolha o idioma da interface e dos títulos."
     admin:
       actions:
         add: "Adicionar"

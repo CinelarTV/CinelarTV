@@ -34,6 +34,23 @@
       </div>
 
       <div class="preferences-page__main">
+        <div class="preferences-language-card">
+          <div class="preferences-language-card__info">
+            <h2>{{ $t('js.preferences.language') }}</h2>
+            <p>{{ $t('js.preferences.language_hint') }}</p>
+          </div>
+          <select
+            v-model="selectedLocale"
+            class="preferences-language-card__select"
+            :disabled="savingLocale"
+            @change="saveLocale"
+          >
+            <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">
+              {{ loc.name }} ({{ loc.code }})
+            </option>
+          </select>
+        </div>
+
         <PreferencesPanel
           v-if="preferencesData[activeCategory]"
           :settings="preferencesData[activeCategory]"
@@ -60,6 +77,22 @@ import AccountSettings from './preferences/AccountSettings.tsx';
 const SiteSettings = inject('SiteSettings');
 const i18n = inject('I18n');
 const currentUser = inject('currentUser');
+const availableLocales = inject('Locales', []);
+const selectedLocale = ref(currentUser?.locale || SiteSettings?.default_locale || 'en');
+const savingLocale = ref(false);
+
+const saveLocale = async () => {
+  savingLocale.value = true;
+  try {
+    await ajax.put('/user/locale.json', { locale: selectedLocale.value });
+    window.location.reload();
+  } catch (error) {
+    console.error('Failed to save locale:', error);
+    selectedLocale.value = currentUser?.locale || SiteSettings?.default_locale || 'en';
+  } finally {
+    savingLocale.value = false;
+  }
+};
 
 const isLoading = ref(true);
 const preferencesData = ref({});
@@ -116,3 +149,38 @@ useHead({
   ],
 });
 </script>
+
+<style scoped>
+.preferences-language-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+  border-radius: 12px;
+  background: var(--c-surface-1, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--c-border-default, rgba(255, 255, 255, 0.08));
+}
+
+.preferences-language-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.preferences-language-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.preferences-language-card__select {
+  min-width: 220px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--c-border-default, rgba(255, 255, 255, 0.12));
+  background: var(--c-surface-2, rgba(255, 255, 255, 0.05));
+  color: inherit;
+}
+</style>

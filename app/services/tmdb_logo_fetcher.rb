@@ -26,7 +26,7 @@ class TmdbLogoFetcher
 
   def fetch_logo_path
     api_key = SiteSetting.tmdb_api_key.strip
-    language = SiteSetting.default_locale
+    language = Locale.image_language_for(SiteSetting.default_locale)
     endpoint = tmdb_images_endpoint
 
     url = "#{endpoint}?api_key=#{api_key}&include_image_language=#{language},en,null"
@@ -36,7 +36,7 @@ class TmdbLogoFetcher
     logos = data["logos"] || []
     return if logos.empty?
 
-    preferred = logos.find { |l| l["iso_639_1"] == language.to_s.split("-").first } ||
+    preferred = logos.find { |l| l["iso_639_1"] == language } ||
                 logos.find { |l| l["iso_639_1"] == "en" } ||
                 logos.first
 

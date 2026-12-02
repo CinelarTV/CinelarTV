@@ -12,11 +12,11 @@ class ContentRating < ApplicationRecord
   scope :ordered, -> { order(:min_age) }
 
   def name_for(locale = I18n.locale)
-    name_translations[locale.to_s] || name_translations["en"] || code
+    Locale.translate(name_translations, locale, code)
   end
 
   def description_for(locale = I18n.locale)
-    description_translations[locale.to_s] || description_translations["en"] || ""
+    Locale.translate(description_translations, locale, "")
   end
 
   def as_json_with_locale(locale: I18n.locale)

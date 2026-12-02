@@ -77,7 +77,8 @@ class HomeController < ApplicationController
         content_badge: c.content_badge_data,
         images: {
           poster: c.image_variants_for("poster", only: allowed),
-          backdrop: c.image_variants_for("backdrop", only: allowed)
+          backdrop: c.image_variants_for("backdrop", only: allowed),
+          localized_backdrop: c.image_variants_for("backdrop", only: allowed, locale: I18n.locale)
         } }
     end
 

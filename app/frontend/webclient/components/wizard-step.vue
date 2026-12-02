@@ -106,16 +106,18 @@ const i18n = inject('I18n');
 const currentStepIndex = ref(props.currentStep.index);
 const currentStep = ref(props.currentStep);
 
-const localeOptions = computed(() => {
-  const translations = i18n?.translations || {};
-  const localeCodes = Object.keys(translations).filter((code) => {
-    // Keep only language-like keys to avoid runtime errors with i18n internals.
-    return /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(code);
-  });
+const registeredLocales = inject('Locales', []);
 
-  if (!localeCodes.length) {
+const localeOptions = computed(() => {
+  const locales = registeredLocales?.length
+    ? registeredLocales
+    : Object.keys(i18n?.translations || {})
+        .filter((code) => /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(code))
+        .map((code) => ({ code, name: code }));
+
+  if (!locales.length) {
     return [
-      { label: 'Espanol (es)', value: 'es' },
+      { label: 'Español (es)', value: 'es' },
       { label: 'English (en)', value: 'en' },
     ];
   }
@@ -124,9 +126,9 @@ const localeOptions = computed(() => {
     ? new Intl.DisplayNames([i18n?.locale || 'en'], { type: 'language' })
     : null;
 
-  return localeCodes.map((code) => {
-    let languageName = code.toUpperCase();
-    if (displayNames) {
+  return locales.map(({ code, name }) => {
+    let languageName = name || code.toUpperCase();
+    if (displayNames && !name) {
       try {
         languageName = displayNames.of(code) || languageName;
       } catch {

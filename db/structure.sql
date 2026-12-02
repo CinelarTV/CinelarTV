@@ -1,4 +1,4 @@
-\restrict kbc1AyyNa1QYnSAVDVha8g6UNXbHuBo34o0gA7Djf3XlptVa8ar8AaQTciwrwlh
+\restrict MOEyOoQ5DBZsJXIcqiBNtlMfFDiPAFfvxFKTwMdV8Aa95rEat1RFt1ITXY9P9gp
 
 -- Dumped from database version 15.18
 -- Dumped by pg_dump version 15.18
@@ -733,7 +733,8 @@ CREATE TABLE public.image_variants (
     url character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    imageable_id uuid NOT NULL
+    imageable_id uuid NOT NULL,
+    locale character varying DEFAULT 'no_lang'::character varying NOT NULL
 );
 
 
@@ -1499,7 +1500,8 @@ CREATE TABLE public.users (
     confirmation_token character varying,
     confirmed_at timestamp(6) without time zone,
     confirmation_sent_at timestamp(6) without time zone,
-    unconfirmed_email character varying
+    unconfirmed_email character varying,
+    locale character varying
 );
 
 
@@ -2398,10 +2400,10 @@ CREATE UNIQUE INDEX idx_ecd_on_episode_and_descriptor ON public.episode_content_
 
 
 --
--- Name: idx_image_variants_on_lookup; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_image_variants_on_lookup_locale; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX idx_image_variants_on_lookup ON public.image_variants USING btree (imageable_type, imageable_id, image_type, variant, format);
+CREATE UNIQUE INDEX idx_image_variants_on_lookup_locale ON public.image_variants USING btree (imageable_type, imageable_id, image_type, variant, format, locale);
 
 
 --
@@ -3469,6 +3471,13 @@ CREATE UNIQUE INDEX index_users_on_email ON public.users USING btree (email);
 
 
 --
+-- Name: index_users_on_locale; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_users_on_locale ON public.users USING btree (locale);
+
+
+--
 -- Name: index_users_on_reset_password_token; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4176,11 +4185,13 @@ ALTER TABLE ONLY public.payments
 -- PostgreSQL database dump complete
 --
 
-\unrestrict kbc1AyyNa1QYnSAVDVha8g6UNXbHuBo34o0gA7Djf3XlptVa8ar8AaQTciwrwlh
+\unrestrict MOEyOoQ5DBZsJXIcqiBNtlMfFDiPAFfvxFKTwMdV8Aa95rEat1RFt1ITXY9P9gp
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261201000002'),
+('20261201000001'),
 ('20260930000001'),
 ('20260927000001'),
 ('20260926142922'),

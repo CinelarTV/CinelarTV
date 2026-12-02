@@ -11,18 +11,20 @@ module Imageable
   # Uses preloaded image_variants when available (N+1 safe).
   #
   #   content.image_url_for("poster", variant: "thumbnail", format: "avif")
-  #   content.image_url_for("backdrop")  # original webp by default
+  #   content.image_url_for("backdrop")  # original webp, language-neutral by default
+  #   content.image_url_for("backdrop", locale: "es-MX")  # falls back to es -> en -> no_lang
   #
-  def image_url_for(image_type, variant: "original", format: "webp")
-    if image_variants.loaded?
-      image_variants.find { |v|
-        v.image_type == image_type.to_s && v.variant == variant.to_s && v.format == format.to_s
-      }&.url
-    else
-      image_variants
-        .find_by(image_type: image_type, variant: variant, format: format)
-        &.url
+  def image_url_for(image_type, variant: "original", format: "webp", locale: nil)
+    candidates = image_variant_rows(image_type)
+
+    locale_candidates(locale).each do |candidate|
+      variant_row = candidates.find do |row|
+        row.variant == variant.to_s && row.format == format.to_s && row.locale.to_s == candidate.to_s
+      end
+      return variant_row.url if variant_row
     end
+
+    nil
   end
 
   # Get all variants for a given image type as a nested hash.
@@ -35,15 +37,17 @@ module Imageable
   #   #   ...
   #   # }
   #
-  def image_variants_for(image_type, only: nil)
-    # Use preloaded association when available (avoids N+1)
-    variants = if image_variants.loaded?
-                 image_variants.select { |v| v.image_type == image_type.to_s }
-               else
-                 image_variants.where(image_type: image_type)
-               end
+  def image_variants_for(image_type, only: nil, locale: nil, exact_locale: false)
+    variants = image_variant_rows(image_type)
 
-    grouped = variants
+    candidates = exact_locale ? [locale.to_s] : locale_candidates(locale)
+    chosen = []
+    candidates.each do |candidate|
+      chosen = variants.select { |row| row.locale.to_s == candidate.to_s }
+      break if chosen.any?
+    end
+
+    grouped = chosen
               .sort_by(&:variant)
               .group_by(&:variant)
               .transform_values do |vars|
@@ -52,8 +56,7 @@ module Imageable
 
     return grouped unless only
 
-    allowed = Array(only).map(&:to_s)
-    grouped.slice(*allowed)
+    grouped.slice(*Array(only).map(&:to_s))
   end
 
   # Legacy accessor: poster original URL
@@ -78,8 +81,24 @@ module Imageable
 
   private
 
-  # Sync legacy columns after generating variants
-  def sync_legacy_columns(image_type, original_url, resized_url = nil)
+  def image_variant_rows(image_type)
+    if image_variants.loaded?
+      image_variants.select { |row| row.image_type == image_type.to_s }
+    else
+      image_variants.where(image_type: image_type).to_a
+    end
+  end
+
+  def locale_candidates(locale)
+    return [Locale::NO_LANG] if locale.blank?
+
+    Locale.image_fallback_chain(locale)
+  end
+
+  # Sync legacy columns after generating variants (neutral artwork only).
+  def sync_legacy_columns(image_type, original_url, resized_url = nil, locale: Locale::NO_LANG)
+    return unless locale.to_s == Locale::NO_LANG
+
     case image_type.to_s
     when "poster"
       self[:cover] = original_url

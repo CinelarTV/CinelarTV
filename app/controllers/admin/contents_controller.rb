@@ -4,7 +4,8 @@ module Admin
   class ContentsController < Admin::BaseController
     before_action :set_content,
                   only: %i[show analytics update destroy reorder_seasons create_season sync_categories_from_tmdb find_seasons_from_tmdb
-                           sync_cast_from_tmdb remove_cast_member add_cast_member sync_logo_from_tmdb sync_rating_from_tmdb]
+                           sync_cast_from_tmdb remove_cast_member add_cast_member sync_logo_from_tmdb sync_rating_from_tmdb
+                           sync_backdrop_from_tmdb delete_localized_backdrop]
     before_action :set_season,
                   only: %i[create_episode episode_list find_episodes_from_tmdb reorder_episodes update_season
                            delete_season]
@@ -63,7 +64,7 @@ module Admin
 
     def create
       rating_code = content_params[:content_rating_id]
-      create_params = content_params.except(:content_descriptor_keys, :content_rating_id)
+      create_params = content_params.except(:content_descriptor_keys, :content_rating_id, :localized_backdrops)
       # Resolve rating code to actual ContentRating ID
       if rating_code.present?
         rating = ContentRating.find_by(code: rating_code)
@@ -315,7 +316,7 @@ module Admin
         handle_uploaded_images
         descriptor_keys = content_params.delete(:content_descriptor_keys)
         rating_code = content_params.delete(:content_rating_id)
-        update_params = content_params.except(:banner, :cover, :logo)
+        update_params = content_params.except(:banner, :cover, :logo, :localized_backdrops)
         # Resolve rating code to actual ContentRating ID
         if rating_code.present?
           rating = ContentRating.find_by(code: rating_code)
@@ -469,6 +470,31 @@ module Admin
       render json: { error: e.message }, status: :unprocessable_entity
     end
 
+    def sync_backdrop_from_tmdb
+      return render_error("TMDB API Key is not set") if SiteSetting.tmdb_api_key.blank?
+      return render_error("Content does not have a TMDB ID") if @content.tmdb_id.blank?
+
+      locale = Locale.image_language_for(params[:locale])
+      return render_error("Invalid locale") unless Locale.image_language?(locale)
+
+      TmdbBackdropFetcher.new(@content, locale: locale).call
+      render json: { message: "Backdrop sync queued successfully" }, status: :ok
+    rescue StandardError => e
+      render_error(e.message)
+    end
+
+    def delete_localized_backdrop
+      locale = Locale.image_language_for(params[:locale])
+      return render_error("Invalid locale") unless Locale.image_language?(locale)
+
+      @content.image_variants.where(image_type: "backdrop", locale: locale).destroy_all
+
+      store_dir = "uploads/content_images/content/#{@content.id}/banners/#{locale}"
+      ImageStorageService.cleanup_dir(store_dir) if SiteSetting.storage_provider == "local"
+
+      render json: { message: "Backdrop eliminado" }, status: :ok
+    end
+
     def sync_rating_from_tmdb
       if SiteSetting.tmdb_api_key.blank?
         return render json: { error: "TMDB API Key is not set" },
@@ -539,7 +565,8 @@ module Admin
           created_at: content.created_at,
           images: {
             poster: content.image_variants_for("poster", only: %w[original medium]),
-            backdrop: content.image_variants_for("backdrop", only: %w[original medium])
+            backdrop: content.image_variants_for("backdrop", only: %w[original medium]),
+            localized_backdrop: content.image_variants_for("backdrop", only: %w[original medium], locale: I18n.locale)
           },
           banner: content.image_url_for("backdrop"),
           cover: content.image_url_for("poster")
@@ -683,7 +710,29 @@ module Admin
       process_image(:backdrop) if banner_param.is_a?(ActionDispatch::Http::UploadedFile) || banner_param.to_s.start_with?("tmdb://")
       process_image(:poster) if cover_param.is_a?(ActionDispatch::Http::UploadedFile) || cover_param.to_s.start_with?("tmdb://")
       process_image(:logo) if logo_param.is_a?(ActionDispatch::Http::UploadedFile) || logo_param.to_s.start_with?("tmdb://")
+
+      localized = params[:content][:localized_backdrops] || {}
+      Locale.image_languages.each do |locale|
+        next if locale == Locale::NO_LANG
+
+        value = localized[locale]
+        process_localized_backdrop(locale, value) if value.present?
+      end
+
       @content.save
+    end
+
+    def process_localized_backdrop(locale, value)
+      temp_file = if value.is_a?(ActionDispatch::Http::UploadedFile)
+                    save_temp_file(value)
+                  elsif value.to_s.start_with?("tmdb://")
+                    tmdb_path = value.sub("tmdb://", "")
+                    download_to_temp_file("https://image.tmdb.org/t/p/original/#{tmdb_path}")
+                  end
+
+      return if temp_file.blank?
+
+      ImageProcessingJob.perform_async("Content", @content.id, "backdrop", temp_file, locale)
     end
 
     def process_image(image_type)
@@ -768,9 +817,16 @@ module Admin
       content_data[:content_descriptor_ids] = content.content_descriptor_ids
       content_data[:advisory_text] = content.advisory_text(locale: locale)
 
+      image_locales = Locale.enabled.filter_map { |entry| Locale.image_language_for(entry.code) }.uniq - [Locale::NO_LANG]
+      localized = image_locales.index_with do |code|
+        content.image_variants_for("backdrop", locale: code, exact_locale: true)
+      end
+
       content_data[:images] = {
         poster: content.image_variants_for("poster"),
         backdrop: content.image_variants_for("backdrop"),
+        localized_backdrop: content.image_variants_for("backdrop", locale: locale),
+        localized_backdrops: localized,
         logo: content.image_variants_for("logo")
       }
 
@@ -851,9 +907,16 @@ module Admin
     end
 
     def content_params
-      params.require(:content).permit(:title, :description, :banner, :cover, :logo, :content_type, :year, :available, :premium, :tmdb_id, :trailer_url,
-                                      :scheduled_launch_at, :content_rating_id, category_ids: [], content_descriptor_ids: [], content_descriptor_keys: [],
-                                      content_badges_attributes: [:id, :badge_type, :label, :icon, :color, :expires_at, :position, :active, :_destroy])
+      params.require(:content).permit(
+        :title, :description, :banner, :cover, :logo, :content_type, :year,
+        :available, :premium, :tmdb_id, :trailer_url, :scheduled_launch_at,
+        :content_rating_id,
+        category_ids: [],
+        content_descriptor_ids: [],
+        content_descriptor_keys: [],
+        localized_backdrops: %w[en es pt],
+        content_badges_attributes: %i[id badge_type label icon color expires_at position active _destroy]
+      )
     end
 
     def season_params

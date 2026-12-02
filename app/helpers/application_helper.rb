@@ -16,6 +16,7 @@ module ApplicationHelper
 
     preloaded = {
       SiteSettings: SiteSetting.exposed_settings,
+      Locales: Locale.selectable.map { |locale| { code: locale.code, name: locale.name } },
       isMobile: device == "mobile",
       currentUser: user_data,
       pendingReturnTo: session.delete(:pending_return_to),

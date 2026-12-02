@@ -48,6 +48,8 @@ namespace :admin do
   post "/content-manager/:id/sync-categories", to: "contents#sync_categories_from_tmdb"
   post "/content-manager/:id/sync-cast", to: "contents#sync_cast_from_tmdb"
   post "/content-manager/:id/sync-logo", to: "contents#sync_logo_from_tmdb"
+  post "/content-manager/:id/sync-backdrop", to: "contents#sync_backdrop_from_tmdb"
+  delete "/content-manager/:id/backdrops/:locale", to: "contents#delete_localized_backdrop"
   post "/content-manager/:id/sync-rating", to: "contents#sync_rating_from_tmdb"
   delete "/content-manager/:id/cast-members/:cast_member_id", to: "contents#remove_cast_member"
   post "/content-manager/:id/seasons", to: "contents#create_season"

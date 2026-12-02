@@ -59,9 +59,12 @@ Rails.application.routes.draw do
 
   get "/user/default-avatars", to: "profiles#default_avatars"
 
+  get "/locales", to: "locales#index"
+
   # User Preferences
   get  "/user/preferences", to: "user_preferences#index"
   put  "/user/preferences", to: "user_preferences#update"
+  put  "/user/locale", to: "user_account#update_locale"
 
   # User Account Settings (OWNER only)
   put  "/user/update-email", to: "user_account#update_email"

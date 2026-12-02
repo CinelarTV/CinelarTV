@@ -44,9 +44,12 @@ class ContentSerializer < ApplicationSerializer
   attribute :content_badge
 
   def images
+    locale = @options[:locale] || I18n.locale
+
     {
       poster: object.image_variants_for("poster"),
       backdrop: object.image_variants_for("backdrop"),
+      localized_backdrop: object.image_variants_for("backdrop", locale: locale),
       logo: object.image_variants_for("logo")
     }
   end
@@ -235,6 +238,7 @@ class ContentSerializer < ApplicationSerializer
       images: {
         poster: related.image_variants_for("poster"),
         backdrop: related.image_variants_for("backdrop"),
+        localized_backdrop: related.image_variants_for("backdrop", locale: @options[:locale] || I18n.locale),
         logo: related.image_variants_for("logo")
       }
     }

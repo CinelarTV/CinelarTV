@@ -8,6 +8,7 @@ import { green, red } from "console-log-colors";
 interface PreloadedData {
     currentUser: any | null; // Cambiado temporalmente a 'any' para instanciar, ideal tiparlo según el payload crudo
     SiteSettings: any;
+    Locales: Array<{ code: string; name: string }>;
     isMobile: boolean;
     homepageData: any;
 }

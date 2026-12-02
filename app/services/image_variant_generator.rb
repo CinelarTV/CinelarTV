@@ -22,11 +22,12 @@ class ImageVariantGenerator
 
   LOGO_FORMATS = %w[webp].freeze
 
-  def initialize(model:, image_type:, source_path:, store_dir:)
+  def initialize(model:, image_type:, source_path:, store_dir:, locale: Locale::NO_LANG)
     @model = model
     @image_type = image_type
     @source_path = source_path
     @store_dir = store_dir
+    @locale = Locale.image_language_for(locale)
   end
 
   def call
@@ -67,6 +68,7 @@ class ImageVariantGenerator
             image_type: @image_type,
             variant: variant_name,
             format: format_name,
+            locale: @locale,
             url: url
           )
 
@@ -105,6 +107,7 @@ class ImageVariantGenerator
             image_type: @image_type,
             variant: variant_name,
             format: format_name,
+            locale: @locale,
             url: url
           )
 

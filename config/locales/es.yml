@@ -664,6 +664,8 @@ es:
     preferences:
       title: "Preferencias"
       description: "Gestiona tus preferencias de usuario"
+      language: "Idioma"
+      language_hint: "Selecciona el idioma de la interfaz y de los títulos."
       loading: "Cargando preferencias..."
       saving: "Guardando..."
       save: "Guardar cambios"

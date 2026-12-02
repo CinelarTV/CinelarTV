@@ -17,6 +17,7 @@ class User {
     is_subscribed: boolean;
     confirmed: boolean;
     confirmation_deadline: string | null;
+    locale: string | null;
 
     constructor(data: User) {
         this.id = data.id;
@@ -32,6 +33,7 @@ class User {
         this.is_subscribed = data.is_subscribed || false;
         this.confirmed = data.confirmed ?? true;
         this.confirmation_deadline = data.confirmation_deadline ?? null;
+        this.locale = data.locale ?? null;
     }
 
     getPreferences() {

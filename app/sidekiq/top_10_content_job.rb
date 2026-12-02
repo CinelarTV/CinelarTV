@@ -34,6 +34,7 @@ class Top10ContentJob
           images: {
             poster: content.image_variants_for("poster"),
             backdrop: content.image_variants_for("backdrop"),
+            localized_backdrop: content.image_variants_for("backdrop", locale: I18n.locale),
             logo: content.image_variants_for("logo")
           }
         }

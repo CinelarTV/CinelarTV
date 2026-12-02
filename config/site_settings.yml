@@ -56,10 +56,13 @@ general:
     default: es
     validator: "AllowedValuesValidator"
     type: "enum"
+    # Kept in sync with config/locales_registry.yml (enabled entries).
     allowed_values:
       - en
       - es
+      - es-MX
       - pt
+      - pt-BR
   enable_splash_screen:
     client: true
     refresh: false

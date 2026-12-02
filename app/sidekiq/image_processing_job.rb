@@ -5,7 +5,7 @@ class ImageProcessingJob
 
   sidekiq_options queue: :default, retry: 2
 
-  def perform(model_class, model_id, image_type, temp_file_path)
+  def perform(model_class, model_id, image_type, temp_file_path, locale = Locale::NO_LANG)
     unless File.exist?(temp_file_path)
       Rails.logger.error("ImageProcessingJob: temp file missing: #{temp_file_path}")
       return
@@ -13,30 +13,29 @@ class ImageProcessingJob
 
     model = model_class.constantize.find(model_id)
     image_type_str = image_type.to_s
+    locale_str = Locale.image_language_for(locale)
 
-    # Clean up existing variants for this image type
-    model.image_variants.where(image_type: image_type_str).destroy_all
-
-    # Clean up old files
-    cleanup_old_files(model, image_type_str)
+    # Clean up old files and variants (only this locale's directory)
+    cleanup_old_files(model, image_type_str, locale_str)
 
     # Compute store directory
-    store_dir = compute_store_dir(model, image_type_str)
+    store_dir = compute_store_dir(model, image_type_str, locale_str)
 
     # Generate all variants (original + thumbnail/small/medium/large/xlarge × avif/webp)
     generator = ImageVariantGenerator.new(
       model: model,
       image_type: image_type_str,
       source_path: temp_file_path,
-      store_dir: store_dir
+      store_dir: store_dir,
+      locale: locale_str
     )
 
     generated = generator.call
 
-    # Sync legacy columns for backward compatibility
+    # Sync legacy columns for backward compatibility (neutral artwork only)
     original_url = generated.dig("original", "webp")
     medium_url = generated.dig("medium", "webp")
-    model.send(:sync_legacy_columns, image_type_str, original_url, medium_url)
+    model.send(:sync_legacy_columns, image_type_str, original_url, medium_url, locale: locale_str)
     model.save!
 
     cleanup_temp_file(temp_file_path)
@@ -51,7 +50,7 @@ class ImageProcessingJob
 
   private
 
-  def compute_store_dir(model, image_type)
+  def compute_store_dir(model, image_type, locale)
     model_name = model.class.name.underscore
 
     subfolder = case image_type
@@ -62,22 +61,13 @@ class ImageProcessingJob
                 else image_type
                 end
 
-    "uploads/content_images/#{model_name}/#{model.id}/#{subfolder}"
+    "uploads/content_images/#{model_name}/#{model.id}/#{subfolder}/#{locale}"
   end
 
-  def cleanup_old_files(model, image_type)
-    subfolder = case image_type
-                when "poster" then "covers"
-                when "backdrop" then "banners"
-                when "episode_thumbnail" then "episode_thumbnails"
-                when "logo" then "logos"
-                else image_type
-                end
+  def cleanup_old_files(model, image_type, locale)
+    store_dir = compute_store_dir(model, image_type, locale)
 
-    model_name = model.class.name.underscore
-    store_dir = "uploads/content_images/#{model_name}/#{model.id}/#{subfolder}"
-
-    old_variants = model.image_variants.where(image_type: image_type)
+    old_variants = model.image_variants.where(image_type: image_type, locale: locale)
     return if old_variants.empty?
 
     ImageStorageService.cleanup_dir(store_dir) if SiteSetting.storage_provider == "local"

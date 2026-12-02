@@ -255,6 +255,54 @@
             </div>
           </div>
 
+          <!-- Localized backdrops (artwork with burned-in text) -->
+          <div class="edit-card edit-card--full">
+            <div class="edit-card__header">
+              <div>
+                <h2 class="edit-card__title">
+                  <CIcon icon="languages" :size="16" />
+                  Backdrops localizados
+                </h2>
+                <p class="edit-card__subtitle">
+                  Imágenes con texto incrustado. TMDb solo distingue idiomas de 2 letras (es, en, pt);
+                  las variantes regionales comparten el mismo backdrop.
+                </p>
+              </div>
+            </div>
+
+            <div class="localized-backdrops">
+              <div v-for="loc in localizedBackdropLocales" :key="loc" class="localized-backdrop-row">
+                <div class="localized-backdrop-row__header">
+                  <p class="edit-card__sublabel">{{ loc.toUpperCase() }}</p>
+                  <div class="flex gap-2">
+                    <button
+                      v-if="content.tmdb_id"
+                      class="edit-card__sync-btn"
+                      :disabled="syncingBackdrops[loc]"
+                      @click="syncBackdropFromTmdb(loc)"
+                    >
+                      <CIcon icon="refreshCw" :size="13" :class="syncingBackdrops[loc] ? 'animate-spin' : ''" />
+                      {{ syncingBackdrops[loc] ? 'Sincronizando…' : 'TMDB' }}
+                    </button>
+                    <button
+                      v-if="content.images?.localized_backdrops?.[loc]?.original?.webp"
+                      class="edit-card__action-btn edit-card__action-btn--danger"
+                      @click="deleteLocalizedBackdrop(loc)"
+                    >
+                      <CIcon icon="trash2" :size="13" />
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+                <c-image-upload
+                  v-model="editedData.localized_backdrops[loc]"
+                  :modelValue="editedData.localized_backdrops[loc] || content.images?.localized_backdrops?.[loc]?.original?.webp"
+                  aspect-ratio="16:9"
+                />
+              </div>
+            </div>
+          </div>
+
           <!-- Logo -->
           <div class="edit-card edit-card--full">
             <div class="edit-card__header">
@@ -698,6 +746,8 @@ const loading       = ref(true);
 const loadingButton = ref(false);
 const content       = ref({});
 const editedData    = ref({});
+const localizedBackdropLocales = ['en', 'es', 'pt'];
+const syncingBackdrops = ref({});
 
 // Refs for child components
 const addSeasonModalRef  = ref();
@@ -807,11 +857,12 @@ const fetchContent = async () => {
     const { data } = await ajax.get(`/admin/content-manager/${contentId}.json`);
     content.value = data.data;
     editedData.value = Object.fromEntries(
-      Object.entries(content.value).filter(([k]) => !['banner', 'cover'].includes(k))
+      Object.entries(content.value).filter(([k]) => !['banner', 'cover', 'localized_backdrop', 'localized_backdrops'].includes(k))
     );
     editedData.value.category_ids    = content.value.categories?.map(c => c.id) || [];
     editedData.value.content_rating_id = content.value.content_rating?.code || content.value.content_rating_id || null;
     editedData.value.descriptor_keys = content.value.content_descriptors?.map(d => d.key) || [];
+    editedData.value.localized_backdrops = {};
 
     if (content.value.scheduled_launch_at) {
       const dt = parseISO(content.value.scheduled_launch_at);
@@ -938,6 +989,30 @@ const syncLogoFromTmdb = async () => {
   finally { syncingLogo.value = false; }
 };
 
+const syncBackdropFromTmdb = async (locale) => {
+  syncingBackdrops.value[locale] = true;
+  try {
+    const { data } = await ajax.post(`/admin/content-manager/${contentId}/sync-backdrop.json`, { locale });
+    toast.success(data.message || 'Backdrop sincronizado');
+    await fetchContent();
+  } catch (e) {
+    toast.error(e.response?.data?.error || 'Error al sincronizar backdrop');
+  } finally {
+    syncingBackdrops.value[locale] = false;
+  }
+};
+
+const deleteLocalizedBackdrop = async (locale) => {
+  if (!confirm(`¿Eliminar el backdrop en ${locale}?`)) return;
+  try {
+    await ajax.delete(`/admin/content-manager/${contentId}/backdrops/${locale}.json`);
+    toast.success('Backdrop eliminado');
+    await fetchContent();
+  } catch (e) {
+    toast.error(e.response?.data?.error || 'Error al eliminar backdrop');
+  }
+};
+
 const deleteLogo = async () => {
   if (!confirm('Eliminar logo?')) return;
   const f = new FormData();
@@ -1032,6 +1107,10 @@ const saveContent = async (e) => {
         value.forEach(k  => f.append('content[content_descriptor_keys][]', k));
       } else if (key === 'content_rating_id') {
         f.append('content[content_rating_id]', value || '');
+      } else if (key === 'localized_backdrops' && value && typeof value === 'object') {
+        for (const [locale, file] of Object.entries(value)) {
+          if (file) f.append(`content[localized_backdrops][${locale}]`, file);
+        }
       } else {
         f.append(`content[${key}]`, value);
       }
@@ -1069,6 +1148,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* ── Localized backdrops ─────────────────────────────────────────────────── */
+.localized-backdrops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4, 1rem);
+}
+.localized-backdrop-row__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .5rem;
+}
+
 /* ── Loader ──────────────────────────────────────────────────────────────── */
 .edit-page__loader {
   display: flex;

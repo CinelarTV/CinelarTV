@@ -55,7 +55,8 @@ module HomeHelper
         liked: liked_ids.include?(content.id),
         images: {
           poster: content.image_variants_for("poster", only: allowed_variants),
-          backdrop: content.image_variants_for("backdrop", only: allowed_variants)
+          backdrop: content.image_variants_for("backdrop", only: allowed_variants),
+          localized_backdrop: content.image_variants_for("backdrop", only: allowed_variants, locale: I18n.locale)
         }
       }
     end
@@ -540,8 +541,10 @@ module HomeHelper
   end
 
   def content_to_hash(content, allowed_variants: nil)
+    locale = I18n.locale
     poster = content.image_variants_for("poster", only: allowed_variants)
     backdrop = content.image_variants_for("backdrop", only: allowed_variants)
+    localized_backdrop = content.image_variants_for("backdrop", only: allowed_variants, locale: locale)
     logo = content.image_variants_for("logo", only: allowed_variants)
 
     badge = badge_for_content(content)
@@ -560,6 +563,7 @@ module HomeHelper
       images: {
         poster: poster,
         backdrop: backdrop,
+        localized_backdrop: localized_backdrop,
         logo: logo
       }
     }

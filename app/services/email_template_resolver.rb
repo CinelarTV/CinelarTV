@@ -51,20 +51,25 @@ class EmailTemplateResolver
   private
 
   def find_template
-    db_template = EmailTemplate.for_key_and_locale(@key, @locale).first
-    if db_template
-      Rails.logger.info "[EmailTemplate] Using DB override for #{@key}/#{@locale}"
+    chain = Locale.translation_chain(@locale)
+
+    chain.each do |code|
+      db_template = EmailTemplate.for_key_and_locale(@key, code).first
+      next unless db_template
+
+      Rails.logger.info "[EmailTemplate] Using DB override for #{@key}/#{code}"
       return { subject: db_template.subject, body: db_template.body }
     end
 
     Rails.logger.warn "[EmailTemplate] No DB override found, using YAML fallback for #{@key}/#{@locale}"
-    yaml_template = I18n.t("email_templates.#{@key}", locale: @locale, default: nil)
+    chain.each do |code|
+      yaml_template = I18n.t("email_templates.#{@key}", locale: code, default: nil)
+      next unless yaml_template.is_a?(Hash) && yaml_template[:subject] && yaml_template[:body]
 
-    unless yaml_template.is_a?(Hash) && yaml_template[:subject] && yaml_template[:body]
-      raise TemplateNotFoundError, "Template not found for key: #{@key}, locale: #{@locale}"
+      return { subject: yaml_template[:subject], body: yaml_template[:body] }
     end
 
-    { subject: yaml_template[:subject], body: yaml_template[:body] }
+    raise TemplateNotFoundError, "Template not found for key: #{@key}, locale: #{@locale}"
   end
 
   def interpolate(string)

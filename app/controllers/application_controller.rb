@@ -13,6 +13,7 @@ class ApplicationController < ActionController::Base
 
   before_action :require_finish_installation?
   before_action :check_maintenance_mode
+  before_action :set_locale
   skip_before_action :verify_authenticity_token, if: :is_app_request?
 
   before_action do
@@ -24,6 +25,14 @@ class ApplicationController < ActionController::Base
   before_action :ensure_account_active
 
   def index; end
+
+  def set_locale
+    requested = current_user&.locale.presence || SiteSetting.default_locale
+    I18n.locale = (Locale.normalized_code(requested) || I18n.default_locale).to_sym
+  rescue StandardError => e
+    Rails.logger.warn("[Locale] Falling back to default locale: #{e.message}")
+    I18n.locale = I18n.default_locale
+  end
 
   def refresh_settings
     SiteSetting.reload_settings
