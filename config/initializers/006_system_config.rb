@@ -5,7 +5,16 @@ Rails.application.reloader.to_prepare do
     #  config.force_ssl = SiteSettings.force_https
     config.i18n.load_path += Dir[Rails.root.join("config", "locales", "**", "*.{rb,yml}")]
     config.i18n.load_path += Dir[Rails.root.join("plugins", "*", "config", "locales", "**", "*.{rb,yml}")]
-    config.i18n.default_locale = SiteSetting.default_locale
+    enabled_locale_codes = Locale.enabled_codes
+    config.i18n.available_locales = enabled_locale_codes.map(&:to_sym)
+
+    normalized_default_locale = Locale.normalized_code(SiteSetting.default_locale)
+    default_locale = if normalized_default_locale.present? && enabled_locale_codes.include?(normalized_default_locale)
+                       normalized_default_locale
+                     else
+                       "en"
+                     end
+    config.i18n.default_locale = default_locale.to_sym
 
     fallbacks = I18n::Locale::Fallbacks.new(:en)
     Locale.all.each do |locale|

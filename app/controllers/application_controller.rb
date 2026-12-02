@@ -28,7 +28,14 @@ class ApplicationController < ActionController::Base
 
   def set_locale
     requested = current_user&.locale.presence || SiteSetting.default_locale
-    I18n.locale = (Locale.normalized_code(requested) || I18n.default_locale).to_sym
+    requested_code = Locale.normalized_code(requested)
+    available_codes = I18n.available_locales.map(&:to_s)
+    locale_code = if requested_code.present? && available_codes.include?(requested_code)
+                    requested_code
+                  else
+                    I18n.default_locale.to_s
+                  end
+    I18n.locale = locale_code.to_sym
   rescue StandardError => e
     Rails.logger.warn("[Locale] Falling back to default locale: #{e.message}")
     I18n.locale = I18n.default_locale
