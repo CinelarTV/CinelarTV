@@ -59,13 +59,13 @@ node_modules
 
 .env
 
-# Ignore automatically generated js-routes files.
-/home/alexander/Dev/CinelarTV/app/assets/routes.js
-/home/alexander/Dev/CinelarTV/app/assets/routes.d.ts
+# Ignore automatically generated i18n and js-routes files.
+/app/frontend/webclient/i18n/translations.js
+/app/frontend/webclient/js-routes.js
+/app/frontend/webclient/js-routes.d.ts
 
 # Ignore vite timestamp file
 vite.config.ts.timestamp-*
-app/frontend/webclient/i18n/translations.js
 
 # Ignore Redis dump file
 dump.rdb
