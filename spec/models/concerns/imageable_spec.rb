@@ -24,9 +24,10 @@ RSpec.describe Imageable do
     it "follows the regional fallback chain" do
       add_backdrop("no_lang", "/neutral.webp")
       add_backdrop("es", "/spanish.webp")
+      add_backdrop("pt", "/portuguese.webp")
 
       expect(content.image_url_for("backdrop", locale: "es-MX")).to eq("/spanish.webp")
-      expect(content.image_url_for("backdrop", locale: "pt-BR")).to eq("/neutral.webp")
+      expect(content.image_url_for("backdrop", locale: "pt-BR")).to eq("/portuguese.webp")
     end
   end
 
