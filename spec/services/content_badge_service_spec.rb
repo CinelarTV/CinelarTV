@@ -12,7 +12,7 @@ RSpec.describe ContentBadgeService do
     allow(SiteSetting).to receive(:badge_trending_min_plays).and_return(5)
     allow(SiteSetting).to receive(:badge_most_viewed_min_views).and_return(20)
     allow(SiteSetting).to receive(:badge_new_days).and_return(14)
-    allow(SiteSetting).to receive(:badge_priority).and_return("manual,best_rated,trending,most_viewed,new")
+    allow(SiteSetting).to receive(:badge_priority).and_return("manual,upcoming,best_rated,trending,most_viewed,new")
   end
 
   after { Rails.cache.clear }
@@ -49,6 +49,32 @@ RSpec.describe ContentBadgeService do
   end
 
   describe "automatic badges" do
+    it "badges content explicitly marked as upcoming" do
+      content = create(:content, title: "Coming soon", available: false,
+                                 scheduled_launch_at: 2.days.from_now, upcoming_public: true)
+
+      badge = badge_for(content)
+
+      expect(badge[:key]).to eq("upcoming")
+      expect(badge[:label]).to eq(I18n.t("js.badges.upcoming"))
+      expect(badge[:badge_type]).to eq("availability")
+    end
+
+    it "ignores scheduled content that was not marked as upcoming" do
+      content = create(:content, title: "Hidden premiere", available: false,
+                                 scheduled_launch_at: 2.days.from_now)
+
+      expect(badge_for(content)).to be_nil
+    end
+
+    it "prefers upcoming over metric badges" do
+      content = create(:content, title: "Upcoming popular", available: false,
+                                 scheduled_launch_at: 2.days.from_now, upcoming_public: true)
+      create(:content_analytic, content: content, total_views: 100)
+
+      expect(badge_for(content)[:key]).to eq("upcoming")
+    end
+
     it "badges recent content as new" do
       content = create(:content, title: "Fresh movie", content_type: "MOVIE")
 

@@ -807,6 +807,7 @@ module Admin
     def serialize_content(content)
       locale = I18n.locale
       content_data = content.as_json
+      content_data[:upcoming_public] = content.upcoming_public
 
       content_data[:categories] = content.categories.map { |c| { id: c.id, name: c.name } }
       content_data[:category_ids] = content.category_ids
@@ -910,6 +911,7 @@ module Admin
       params.require(:content).permit(
         :title, :description, :banner, :cover, :logo, :content_type, :year,
         :available, :premium, :tmdb_id, :trailer_url, :scheduled_launch_at,
+        :upcoming_public,
         :content_rating_id,
         category_ids: [],
         content_descriptor_ids: [],

@@ -197,7 +197,7 @@ pt-BR:
           description: "Número de dias em que um título é considerado novo"
           title: "Selo de novidade: dias"
         badge_priority:
-          description: "Prioridade dos selos separada por vírgulas; vence o primeiro disponível. Valores: manual, best_rated, trending, most_viewed, new"
+          description: "Prioridade dos selos separada por vírgulas; vence o primeiro disponível. Valores: manual, upcoming, best_rated, trending, most_viewed, new"
           title: "Prioridade dos selos"
         badge_trending_days:
           description: "Janela em dias usada para detectar tendências"
@@ -208,6 +208,9 @@ pt-BR:
         enable_auto_content_badges:
           description: "Calcula selos automáticos (bem avaliado, tendências, mais visualizações e novidades) a partir das métricas do catálogo"
           title: "Ativar selos automáticos"
+        enable_upcoming_section:
+          description: "Mostra a seção «Em breve» na página inicial com o conteúdo marcado explicitamente pelos administradores"
+          title: "Ativar seção Em breve"
         background_color:
           description: "The background color of the application, this will be the color of
             the splash screen and the background of the application"
@@ -514,6 +517,7 @@ pt-BR:
       new_movie: "Novo filme"
       new_tvshow: "Nova série"
       trending: "Tendências"
+      upcoming: "Em breve"
     home:
       added_recently: "Added recently"
       because_you_liked: "Because you liked %{title}"
@@ -524,6 +528,7 @@ pt-BR:
       most_liked: "Mais curtidos"
       trending: "Tendências"
       new_this_week: "Novo esta semana"
+      upcoming: "Em breve"
       you_might_like: "Talvez você goste"
       top_10_content_by_country: "Top 10 on %{country}"
     explore:

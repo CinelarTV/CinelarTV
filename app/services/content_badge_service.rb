@@ -7,7 +7,7 @@ class ContentBadgeService
   CACHE_KEY = "content_badges/v1"
   CACHE_TTL = 10.minutes
   MAX_PER_RULE = 50
-  DEFAULT_PRIORITY = %w[manual best_rated trending most_viewed new].freeze
+  DEFAULT_PRIORITY = %w[manual upcoming best_rated trending most_viewed new].freeze
 
   class << self
     # Devuelve un mapa { content_id => badge }. Si se pasan ids, filtra el mapa.
@@ -63,12 +63,22 @@ class ContentBadgeService
     end
 
     def add_automatic_badges!(candidates)
+      add_upcoming!(candidates)
+
       available_ids = Content.available.pluck(:id).to_set
 
       add_best_rated!(candidates, available_ids)
       add_trending!(candidates, available_ids)
       add_most_viewed!(candidates, available_ids)
       add_new!(candidates)
+    end
+
+    # Estrenos marcados explícitamente por el administrador para mostrarse
+    # públicamente antes de su publicación.
+    def add_upcoming!(candidates)
+      Content.public_upcoming.each do |content|
+        add_candidate!(candidates, content.id, "upcoming", "upcoming", icon: "calendar")
+      end
     end
 
     # likes / (likes + dislikes), con un mínimo de votos y de porcentaje.
@@ -156,7 +166,7 @@ class ContentBadgeService
     def badge_type_for(rule)
       case rule
       when "best_rated" then "prestige"
-      when "new" then "availability"
+      when "upcoming", "new" then "availability"
       else "programming"
       end
     end
@@ -164,7 +174,13 @@ class ContentBadgeService
     def priority
       configured = setting(:badge_priority, DEFAULT_PRIORITY.join(",")).to_s
                                                                        .split(",").map(&:strip).reject(&:blank?)
-      configured.presence || DEFAULT_PRIORITY
+      return DEFAULT_PRIORITY if configured.empty?
+      return configured if configured.include?("upcoming")
+
+      # Instalaciones con el setting guardado antes de esta versión no incluyen
+      # "upcoming"; lo añadimos para que los estrenos marcados siempre se vean.
+      insert_index = configured.index("manual") ? configured.index("manual") + 1 : 0
+      configured.insert(insert_index, "upcoming")
     end
 
     def setting(key, default)

@@ -2,6 +2,7 @@
 
 module SectionKind
   CONTINUE_WATCHING = "continue_watching"
+  UPCOMING = "upcoming"
   RECOMMENDED_FOR_YOU = "recommended_for_you"
   YOU_MIGHT_LIKE = "you_might_like"
   NEW_THIS_WEEK = "new_this_week"
@@ -13,7 +14,7 @@ module SectionKind
   TOP_10_BY_COUNTRY = "top_10_by_country"
 
   ALL = [
-    CONTINUE_WATCHING, RECOMMENDED_FOR_YOU, YOU_MIGHT_LIKE,
+    CONTINUE_WATCHING, UPCOMING, RECOMMENDED_FOR_YOU, YOU_MIGHT_LIKE,
     NEW_THIS_WEEK, TRENDING, ADDED_RECENTLY, MOST_VIEWED, MOST_LIKED,
     BY_GENRE, TOP_10_BY_COUNTRY
   ].freeze

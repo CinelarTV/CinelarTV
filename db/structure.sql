@@ -544,7 +544,8 @@ CREATE TABLE public.contents (
     scheduled_launch_at timestamp(6) without time zone,
     search_data tsvector,
     content_rating_id uuid,
-    content_rating_code character varying
+    content_rating_code character varying,
+    upcoming_public boolean DEFAULT false NOT NULL
 );
 
 
@@ -2764,6 +2765,13 @@ CREATE INDEX index_contents_on_tmdb_id ON public.contents USING btree (tmdb_id);
 
 
 --
+-- Name: index_contents_on_upcoming_public; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_contents_on_upcoming_public ON public.contents USING btree (upcoming_public) WHERE ((upcoming_public = true) AND (scheduled_launch_at IS NOT NULL));
+
+
+--
 -- Name: index_continue_watchings_on_content_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4190,6 +4198,7 @@ ALTER TABLE ONLY public.payments
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261202000001'),
 ('20261201000002'),
 ('20261201000001'),
 ('20260930000001'),

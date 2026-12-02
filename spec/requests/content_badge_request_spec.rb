@@ -10,6 +10,27 @@ RSpec.describe "Catalog content badges", type: :request do
 
   after { Rails.cache.clear }
 
+  describe "GET /explore.json" do
+    it "includes the upcoming section only for content marked by admins" do
+      allow(SiteSetting).to receive(:enable_upcoming_section).and_return(true)
+      marked = create(:content, title: "Marked premiere", available: false,
+                                scheduled_launch_at: 2.days.from_now, upcoming_public: true)
+      unmarked = create(:content, title: "Hidden premiere", available: false,
+                                  scheduled_launch_at: 2.days.from_now)
+
+      get "/explore.json", headers: { "HTTP_USER_AGENT" => "RSpec" }
+
+      expect(response).to have_http_status(:success)
+      sections = JSON.parse(response.body)["content"]
+      section = sections.find { |s| s["section_kind"] == "upcoming" }
+      expect(section).to be_present
+      ids = section["content"].map { |item| item["id"] }
+      expect(ids).to include(marked.id)
+      expect(ids).not_to include(unmarked.id)
+      expect(section["content"].first["content_badge"]["key"]).to eq("upcoming")
+    end
+  end
+
   describe "GET /search.json" do
     it "includes the resolved content badge" do
       content = create(:content, title: "The Matrix", content_type: "MOVIE", available: true)

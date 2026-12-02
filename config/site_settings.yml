@@ -640,6 +640,11 @@ customization:
     default: ""
     type: "code"
   # Badges automáticos mostrados en tarjetas, carrusel y búsqueda
+  enable_upcoming_section:
+    client: false
+    refresh: false
+    default: true
+    type: "boolean"
   enable_auto_content_badges:
     client: false
     refresh: false
@@ -690,7 +695,7 @@ customization:
   badge_priority:
     client: false
     refresh: false
-    default: "manual,best_rated,trending,most_viewed,new"
+    default: "manual,upcoming,best_rated,trending,most_viewed,new"
     type: "string"
   background_color:
     client: true

@@ -197,7 +197,7 @@ es:
           description: "Número de días que un título se considera nuevo"
           title: "Badge de novedad: días"
         badge_priority:
-          description: "Prioridad de los badges separada por comas; gana el primero disponible. Valores: manual, best_rated, trending, most_viewed, new"
+          description: "Prioridad de los badges separada por comas; gana el primero disponible. Valores: manual, upcoming, best_rated, trending, most_viewed, new"
           title: "Prioridad de badges"
         badge_trending_days:
           description: "Ventana en días utilizada para detectar tendencias"
@@ -208,6 +208,9 @@ es:
         enable_auto_content_badges:
           description: "Calcula badges automáticos (mejor valorado, tendencias, más visualizaciones y novedades) a partir de las métricas del catálogo"
           title: "Activar badges automáticos"
+        enable_upcoming_section:
+          description: "Muestra la sección «Próximamente» en el home con el contenido marcado explícitamente por los administradores"
+          title: "Activar sección Próximamente"
         background_color:
           description: "El color de fondo de la aplicación, será el color de la pantalla
             de carga y el fondo de la aplicación"
@@ -521,6 +524,7 @@ es:
       new_movie: "Nueva película"
       new_tvshow: "Nueva serie"
       trending: "Tendencias"
+      upcoming: "Próximamente"
     home:
       added_recently: "Añadido recientemente"
       because_you_liked: "Porque te gustó %{title}"
@@ -531,6 +535,7 @@ es:
       most_liked: "Lo más gustado"
       trending: "Tendencias"
       new_this_week: "Nuevo esta semana"
+      upcoming: "Próximamente"
       you_might_like: "Quizás te guste"
       top_10_content_by_country: "Los 10 mejores en %{country}"
     explore:

@@ -383,6 +383,13 @@ module HomeHelper
     end
   end
 
+  def add_upcoming(_liked_ids)
+    return [] unless SiteSetting.enable_upcoming_section
+
+    Content.public_upcoming.includes(:image_variants, :content_badges)
+           .map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+  end
+
   def add_new_this_week(liked_ids)
     Content.new_this_week.includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
@@ -467,6 +474,11 @@ module HomeHelper
   def build_global_sections
     sections = CinelarTV.cache.fetch("homepage/global_sections", expires_in: 15.minutes) do
       result = []
+
+      upcoming = add_upcoming(Set.new)
+      if upcoming.present?
+        result << { title: I18n.t("js.home.upcoming"), section_kind: SectionKind::UPCOMING, content: upcoming }
+      end
 
       new_this_week = add_new_this_week(Set.new)
       if new_this_week.present?
@@ -560,6 +572,7 @@ module HomeHelper
       liked: liked_content_ids.include?(content.id),
       disliked: disliked_content_ids.include?(content.id),
       content_badge: badge,
+      scheduled_launch_at: content.scheduled_launch_at,
       images: {
         poster: poster,
         backdrop: backdrop,

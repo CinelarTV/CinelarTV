@@ -70,6 +70,13 @@ class Content < ApplicationRecord
     where("scheduled_launch_at IS NOT NULL AND scheduled_launch_at > ? AND available = false", Time.current)
   }
 
+  # Estrenos que el administrador ha decidido mostrar públicamente antes de publicarlos.
+  scope :public_upcoming, -> {
+    where(upcoming_public: true)
+      .where("scheduled_launch_at > ?", Time.current)
+      .order(:scheduled_launch_at)
+  }
+
   scope :added_recently, lambda {
     available
       .where("created_at > ?", 3.weeks.ago)
@@ -122,7 +129,11 @@ class Content < ApplicationRecord
   }
 
   before_destroy :cleanup_images
-  after_commit :clear_global_sections_cache, if: -> { saved_change_to_available? || saved_change_to_created_at? }
+  after_commit :clear_global_sections_cache, if: lambda {
+    saved_change_to_available? || saved_change_to_created_at? ||
+      saved_change_to_scheduled_launch_at? || saved_change_to_upcoming_public?
+  }
+  before_validation :normalize_upcoming_public
   after_save :update_search_data, if: -> { saved_change_to_title? || saved_change_to_description? }
 
   def effective_content_rating
@@ -198,8 +209,8 @@ class Content < ApplicationRecord
   end
 
   def self.publish_scheduled!
-    where("scheduled_launch_at IS NOT NULL AND scheduled_launch_at <= ? AND available = false", Time.current)
-      .update_all(available: true, scheduled_launch_at: nil)
+    where("scheduled_launch_at IS NOT NULL AND scheduled_launch_at <= ?", Time.current)
+      .update_all(available: true, scheduled_launch_at: nil, upcoming_public: false)
   end
 
   def scheduled?
@@ -207,6 +218,11 @@ class Content < ApplicationRecord
   end
 
   private
+
+  # Un contenido ya publicado (o sin fecha futura) no puede figurar como próximo.
+  def normalize_upcoming_public
+    self.upcoming_public = false unless scheduled_launch_at.present? && scheduled_launch_at > Time.current
+  end
 
   def rating_from_first_episode
     return unless content_type == "TVSHOW"
@@ -237,6 +253,7 @@ class Content < ApplicationRecord
 
   def clear_global_sections_cache
     CinelarTV.cache.delete("homepage/global_sections")
+    ContentBadgeService.invalidate!
   end
 
   def update_search_data

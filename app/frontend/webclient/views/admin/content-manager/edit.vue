@@ -495,6 +495,23 @@
                   <CIcon icon="clock" :size="13" />
                   Se publicará el {{ formattedScheduleDate }}
                 </p>
+
+                <div class="edit-card__toggle-list mt-3">
+                  <div class="edit-card__toggle-row">
+                    <div>
+                      <p class="edit-card__toggle-label">Mostrar como próximamente</p>
+                      <p class="edit-card__toggle-hint">Aparece en la sección Próximamente del home</p>
+                    </div>
+                    <button
+                      class="edit-toggle"
+                      :class="editedData.upcoming_public ? 'edit-toggle--on' : ''"
+                      @click="editedData.upcoming_public = !editedData.upcoming_public"
+                      :aria-pressed="!!editedData.upcoming_public"
+                    >
+                      <span class="edit-toggle__thumb" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </transition>
           </div>
@@ -1061,12 +1078,15 @@ const removeCastMember = async (id) => {
 const toggleSchedule = () => {
   if (isScheduled.value) {
     editedData.value.scheduled_launch_at = null;
+    editedData.value.upcoming_public = false;
     scheduleDate.value = '';
     scheduleHour.value = '20';
   } else {
     scheduleDate.value = todayStr;
     scheduleHour.value = '20';
     syncScheduleToEditedData();
+    // Un estreno programado no debe ser visible hasta su publicación.
+    editedData.value.available = false;
   }
 };
 
