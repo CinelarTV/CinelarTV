@@ -57,4 +57,17 @@ RSpec.describe "Scheduled content playback", type: :request do
     expect(response).to have_http_status(:success)
     expect(JSON.parse(response.body).dig("data", "sources")).to be_an(Array)
   end
+
+  it "still allows playback when watch session enqueue fails" do
+    content = create(:content, title: "Released movie", content_type: "MOVIE", available: true,
+                               scheduled_launch_at: 2.days.from_now)
+    content.update_column(:scheduled_launch_at, 1.day.ago)
+    add_source(content)
+    allow(CreateWatchSessionJob).to receive(:perform_async).and_raise(StandardError, "redis unavailable")
+
+    get "/watch/#{content.id}.json", headers: { "HTTP_USER_AGENT" => "RSpec" }
+
+    expect(response).to have_http_status(:success)
+    expect(JSON.parse(response.body).dig("data", "sources")).to be_an(Array)
+  end
 end

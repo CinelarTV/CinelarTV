@@ -33,16 +33,21 @@ class PlayerController < ApplicationController
     )
 
     if request.format.json?
-      @stream_session_result = StreamSessionManager.start_session(
-        current_user,
-        device_name: stream_device_name,
-        device_type: stream_device_type,
-        profile_id: profile&.id,
-        requested_session_id: params[:deviceSessionToken].presence || params[:streamSessionToken].presence,
-        client_request_id: params[:clientRequestId].presence,
-        content_title: @content&.title,
-        episode_title: @episode&.title
-      )
+      @stream_session_result = begin
+        StreamSessionManager.start_session(
+          current_user,
+          device_name: stream_device_name,
+          device_type: stream_device_type,
+          profile_id: profile&.id,
+          requested_session_id: params[:deviceSessionToken].presence || params[:streamSessionToken].presence,
+          client_request_id: params[:clientRequestId].presence,
+          content_title: @content&.title,
+          episode_title: @episode&.title
+        )
+      rescue StandardError => e
+        Rails.logger.warn("Failed to start stream session: #{e.class} - #{e.message}")
+        StreamSessionManager::Result.new(success: true, skipped: true)
+      end
 
       if @stream_session_result.limit_reached?
         return respond_to do |format|
@@ -359,6 +364,8 @@ class PlayerController < ApplicationController
     CreateWatchSessionJob.perform_async(
       profile.id, @content.id, @episode&.id, ip_address
     )
+  rescue StandardError => e
+    Rails.logger.warn("Failed to enqueue CreateWatchSessionJob: #{e.class} - #{e.message}")
   end
 
   def update_watch_session(profile, content_id, episode_id, progress, duration)
@@ -393,6 +400,8 @@ class PlayerController < ApplicationController
     SyncWatchSessionJob.perform_async(
       profile.id, content_id, episode_id, progress, duration
     )
+  rescue StandardError => e
+    Rails.logger.warn("Failed to enqueue SyncWatchSessionJob: #{e.class} - #{e.message}")
   end
 
   def render_content_not_found
