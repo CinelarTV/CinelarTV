@@ -1,9 +1,10 @@
 FactoryBot.define do
   factory :video_source do
-    url { "MyString" }
-    quality { "MyString" }
-    format { "MyString" }
-    storage_location { "MyString" }
-    videoable { nil }
+    sequence(:url) { |n| "https://example.com/video-#{n}.mp4" }
+    quality { "360" }
+    format { "mp4" }
+    storage_location { "local" }
+    trailer { false }
+    association :videoable, factory: :content
   end
 end
