@@ -43,6 +43,8 @@ Rails.application.routes.draw do
   get "explore" => "home#homepage", as: :explore
   get "explore/browse" => "home#browse", as: :explore_browse
   get "shuffle_recommendations" => "home#shuffle_recommendations"
+  get "/history", to: "home#history", as: :watch_history
+  delete "/history/:id", to: "home#hide_history", as: :hide_watch_history
 
   get "/user/profiles", to: "session#profiles"
   # Routes that don't need a controller, can fallback to the application controller

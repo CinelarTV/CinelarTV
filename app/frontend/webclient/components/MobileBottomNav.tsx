@@ -1,6 +1,7 @@
 import { computed, defineComponent } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useSiteSettings } from '@/app/services/site-settings';
+import { useCurrentUser } from '@/app/services/current-user';
 import CIcon from '@/components/c-icon.vue';
 
 type NavItem = {
@@ -17,6 +18,7 @@ export default defineComponent({
     setup() {
         const route = useRoute();
         const { siteSettings } = useSiteSettings();
+        const currentUserStore = useCurrentUser();
 
         const navItems = computed<NavItem[]>(() => {
             const items: NavItem[] = [
@@ -40,6 +42,14 @@ export default defineComponent({
                     icon: 'search',
                     label: 'Buscar',
                     match: (path: string) => path.startsWith('/search'),
+                },
+                {
+                    key: 'history',
+                    to: '/history',
+                    icon: 'clock',
+                    label: 'Historial',
+                    enabled: Boolean(currentUserStore.currentUser?.current_profile),
+                    match: (path: string) => path.startsWith('/history'),
                 },
                 {
                     key: 'live-tv',

@@ -295,24 +295,24 @@ module HomeHelper
     Content.added_recently.includes(:image_variants, :content_badges).limit(15).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
-  def add_recommended_based_on_liked(liked_ids)
-    return { title: nil, content: [] } if liked_ids.empty?
+  def add_recommended_based_on_liked(_liked_ids)
+    recommendation = ProfileRecommendationService.new(current_profile).call(limit: 10)
+    items = recommendation[:items]
+    return { title: nil, content: [], based_on: recommendation[:based_on] } if items.blank?
 
-    random_liked = Content.find_by(id: liked_ids.to_a.sample)
-    return { title: nil, content: [] } unless random_liked
-
-    similar_content = random_liked.similar_items
-                                  .reject { |c| c.id == random_liked.id || disliked_content_ids.include?(c.id) }
-
-    content_ids = similar_content.map(&:id)
+    content_ids = items.map(&:id)
     all_variants = ImageVariant.where(imageable_type: "Content", imageable_id: content_ids).to_a
     variants_by_content = all_variants.group_by(&:imageable_id)
 
-    similar_content.each do |c|
-      c.association(:image_variants).target = variants_by_content[c.id] || []
+    items.each do |content|
+      content.association(:image_variants).target = variants_by_content[content.id] || []
     end
 
-    { title: random_liked.title, content: similar_content.map { |c| content_to_hash(c, allowed_variants: allowed_variants) } }
+    {
+      title: recommendation[:title],
+      based_on: recommendation[:based_on],
+      content: items.map { |content| content_to_hash(content, allowed_variants: allowed_variants) }
+    }
   end
 
   def add_most_viewed(liked_ids)
@@ -456,8 +456,12 @@ module HomeHelper
 
       recommended = add_recommended_based_on_liked(liked_ids)
       if recommended[:content].present?
-        result << { title: I18n.t("js.home.because_you_liked", title: recommended[:title]),
-                    section_kind: SectionKind::RECOMMENDED_FOR_YOU, content: recommended[:content].shuffle }
+        title = if recommended[:based_on] == "like" && recommended[:title].present?
+                  I18n.t("js.home.because_you_liked", title: recommended[:title])
+                else
+                  I18n.t("js.home.you_might_like")
+                end
+        result << { title: title, section_kind: SectionKind::RECOMMENDED_FOR_YOU, content: recommended[:content] }
       elsif liked_ids.empty?
         maybe_like = add_most_viewed(liked_ids)
         if maybe_like.present?

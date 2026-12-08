@@ -1,4 +1,4 @@
-\restrict MOEyOoQ5DBZsJXIcqiBNtlMfFDiPAFfvxFKTwMdV8Aa95rEat1RFt1ITXY9P9gp
+\restrict SOKPtp6j28BkBVPh7e1HuWcYdwh978Yit0wTl6xdIU5WoAtjnQZdQjV0NDideAS
 
 -- Dumped from database version 15.18
 -- Dumped by pg_dump version 15.18
@@ -1652,7 +1652,8 @@ CREATE TABLE public.watch_sessions (
     country_code character varying,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    last_progress double precision DEFAULT 0.0 NOT NULL
+    last_progress double precision DEFAULT 0.0 NOT NULL,
+    hidden_from_history boolean DEFAULT false NOT NULL
 );
 
 
@@ -3626,6 +3627,13 @@ CREATE INDEX index_watch_sessions_active ON public.watch_sessions USING btree (p
 
 
 --
+-- Name: index_watch_sessions_history_profile_started; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_watch_sessions_history_profile_started ON public.watch_sessions USING btree (profile_id, hidden_from_history, started_at);
+
+
+--
 -- Name: index_watch_sessions_on_completed; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4193,11 +4201,12 @@ ALTER TABLE ONLY public.payments
 -- PostgreSQL database dump complete
 --
 
-\unrestrict MOEyOoQ5DBZsJXIcqiBNtlMfFDiPAFfvxFKTwMdV8Aa95rEat1RFt1ITXY9P9gp
+\unrestrict SOKPtp6j28BkBVPh7e1HuWcYdwh978Yit0wTl6xdIU5WoAtjnQZdQjV0NDideAS
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207000001'),
 ('20261202000001'),
 ('20261201000002'),
 ('20261201000001'),

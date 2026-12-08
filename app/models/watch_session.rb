@@ -15,6 +15,7 @@ class WatchSession < ApplicationRecord
   scope :by_date_range, ->(start_date, end_date) { where(started_at: start_date..end_date) }
   scope :by_content, ->(content_id) { where(content_id: content_id) }
   scope :by_profile, ->(profile_id) { where(profile_id: profile_id) }
+  scope :visible_in_history, -> { where(hidden_from_history: false) }
 
   def end_session!
     update!(ended_at: Time.current) unless ended_at.present?

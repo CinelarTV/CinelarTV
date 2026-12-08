@@ -22,7 +22,8 @@ export default defineComponent({
   setup() {
     const route = useRoute();
     const router = useRouter();
-    const { currentUser, isMainProfile } = useCurrentUser();
+    const currentUserStore = useCurrentUser();
+    const { currentUser, isMainProfile } = currentUserStore;
     const { siteSettings } = useSiteSettings();
     const loginModal = ref<any>(null);
     const signupModal = ref<any>(null);
@@ -68,6 +69,7 @@ export default defineComponent({
 
     const menuItemsConfig = computed<MenuItemType[]>(() => [
       { text: 'Mi Perfil', icon: 'user', href: '/profile', visible: true },
+      { text: 'Historial', icon: 'clock', href: '/history', visible: Boolean(currentUserStore.currentUser?.current_profile) },
       { text: 'Administrar suscripción', icon: 'credit-card', href: '/account/billing', visible: isMainProfile && siteSettings?.enable_subscription },
       { text: 'Administrar contenido', icon: 'clapperboard', href: '/admin/content-manager', visible: Boolean(currentUser?.admin && isMainProfile) },
       { text: 'Configuración', icon: 'settings', href: '/account/preferences', visible: isMainProfile },
