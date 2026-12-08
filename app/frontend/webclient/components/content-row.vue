@@ -88,6 +88,8 @@ export default defineComponent({
             }
         };
 
+        const telemetrySection = computed(() => props.sectionKind || props.title || 'content_row');
+
         const cardClass = computed(() => {
             if (props.itemType === 'portrait') {
                 return 'w-[100px] sm:w-[120px] md:w-[140px] lg:w-[160px]';
@@ -136,6 +138,7 @@ export default defineComponent({
             canScrollRight,
             cardClass,
             aspectClass,
+            telemetrySection,
             isMobile,
             checkScrollability,
             scroll,
@@ -196,11 +199,16 @@ export default defineComponent({
                 <!-- Expandable cards -->
                 <template v-if="expandable">
                     <ExpandableContentCard
-                        v-for="item in items"
+                        v-for="(item, index) in items"
                         :key="item.id"
                         :item="item"
                         :item-type="itemType"
                         :expanded="expandedItemId === item.id"
+                        data-track-impression="1"
+                        data-track-click="content_click"
+                        :data-section="telemetrySection"
+                        :data-content-id="item.id"
+                        :data-position="index"
                         @expand="handleCardExpand"
                         @close="handleCardClose"
                     />
@@ -208,7 +216,12 @@ export default defineComponent({
 
                 <!-- Fallback: simple cards when expandable is disabled -->
                 <template v-else>
-                    <RouterLink v-for="item in items" :key="`simple-${item.id}`" :to="`/contents/${item.id}`"
+                    <RouterLink v-for="(item, index) in items" :key="`simple-${item.id}`" :to="`/contents/${item.id}`"
+                        data-track-impression="1"
+                        data-track-click="content_click"
+                        :data-section="telemetrySection"
+                        :data-content-id="item.id"
+                        :data-position="index"
                         :class="['flex-shrink-0 snap-start group/card', cardClass, aspectClass]">
                         <!-- Card -->
                         <div

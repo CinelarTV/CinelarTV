@@ -104,6 +104,21 @@ body.with-mobile-bottom-nav {
   letter-spacing: 0.05em;
 }
 
+.mobile-bottom-nav__inner--compact .mobile-bottom-nav__item {
+  padding: 4px 2px;
+  gap: 0.1rem;
+}
+
+.mobile-bottom-nav__inner--compact .mobile-bottom-nav__label {
+  font-size: 8px;
+  letter-spacing: 0.02em;
+}
+
+.mobile-bottom-nav__inner--compact .mobile-bottom-nav__icon {
+  width: 20px;
+  height: 20px;
+}
+
 .mobile-bottom-nav__item::after {
   content: "";
   position: absolute;

@@ -362,7 +362,11 @@ class PlayerController < ApplicationController
 
   def create_watch_session_async(profile, ip_address)
     CreateWatchSessionJob.perform_async(
-      profile.id, @content.id, @episode&.id, ip_address
+      profile.id, @content.id, @episode&.id, ip_address,
+      {
+        "source" => params[:source].presence || "direct",
+        "device_type" => stream_device_type
+      }
     )
   rescue StandardError => e
     Rails.logger.warn("Failed to enqueue CreateWatchSessionJob: #{e.class} - #{e.message}")

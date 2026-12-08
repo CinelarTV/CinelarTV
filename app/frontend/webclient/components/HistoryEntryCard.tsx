@@ -1,5 +1,5 @@
 import { defineComponent, PropType } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import CButton from './forms/c-button';
 import ResponsiveImage from './ResponsiveImage';
 
@@ -95,7 +95,6 @@ export default defineComponent({
                             icon="trash2"
                             class="!p-2"
                             aria-label={`Ocultar ${props.item.title} del historial`}
-                            title="Ocultar del historial"
                             onClick={() => emit('hide', props.item)}
                         />
                     </div>

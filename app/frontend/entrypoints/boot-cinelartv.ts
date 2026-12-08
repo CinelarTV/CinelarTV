@@ -2,6 +2,9 @@ import loadScript from '../webclient/lib/load-script.js';
 import { useSiteSettings } from "../webclient/app/services/site-settings.js";
 import { showPreloaderError } from "@/pre-initializers/essentials-preload.js";
 import { createPluginHost } from "../webclient/plugins/PluginHost";
+import { startTelemetry } from "../webclient/lib/telemetry";
+
+startTelemetry();
 
 import('../webclient/application.js').then(async module => {
     const CinelarTV = module.default;

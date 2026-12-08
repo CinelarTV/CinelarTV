@@ -35,7 +35,16 @@ class SyncWatchSessionJob
       ended_at: completed ? Time.current : nil
     )
 
-    mark_continue_watching_finished(profile_id, content_id, episode_id) if completed
+    if completed
+      EventTracker.track(
+        profile: session.profile,
+        content: session.content,
+        episode: session.episode,
+        event_type: :complete,
+        properties: { "watch_seconds" => new_watched.round, "completion" => 1.0 }
+      )
+      mark_continue_watching_finished(profile_id, content_id, episode_id)
+    end
   end
 
   private

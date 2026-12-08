@@ -1,4 +1,4 @@
-\restrict SOKPtp6j28BkBVPh7e1HuWcYdwh978Yit0wTl6xdIU5WoAtjnQZdQjV0NDideAS
+\restrict egw9Ts4a4mqPN61KvChdE9PNKlqGIvdXeMOZCxdPaSiVh0CB8p9bE6fNnBOHhT4
 
 -- Dumped from database version 15.18
 -- Dumped by pg_dump version 15.18
@@ -1078,6 +1078,38 @@ CREATE SEQUENCE public.preferences_id_seq
 --
 
 ALTER SEQUENCE public.preferences_id_seq OWNED BY public.preferences.id;
+
+
+--
+-- Name: profile_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.profile_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    event_type character varying NOT NULL,
+    content_id uuid,
+    episode_id uuid,
+    occurred_at timestamp(6) without time zone NOT NULL,
+    properties jsonb DEFAULT '{}'::jsonb NOT NULL,
+    client_event_id character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: profile_taste_profiles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.profile_taste_profiles (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    recalculated_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
 
 
 --
@@ -2206,6 +2238,22 @@ ALTER TABLE ONLY public.preferences
 
 
 --
+-- Name: profile_events profile_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profile_events
+    ADD CONSTRAINT profile_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: profile_taste_profiles profile_taste_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profile_taste_profiles
+    ADD CONSTRAINT profile_taste_profiles_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: profiles profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2406,6 +2454,13 @@ CREATE UNIQUE INDEX idx_ecd_on_episode_and_descriptor ON public.episode_content_
 --
 
 CREATE UNIQUE INDEX idx_image_variants_on_lookup_locale ON public.image_variants USING btree (imageable_type, imageable_id, image_type, variant, format, locale);
+
+
+--
+-- Name: idx_on_profile_id_event_type_occurred_at_7eb0695518; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_on_profile_id_event_type_occurred_at_7eb0695518 ON public.profile_events USING btree (profile_id, event_type, occurred_at);
 
 
 --
@@ -3186,6 +3241,48 @@ CREATE UNIQUE INDEX index_preferences_on_profile_id_and_key ON public.preference
 
 
 --
+-- Name: index_profile_events_on_client_event_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_profile_events_on_client_event_id ON public.profile_events USING btree (client_event_id) WHERE (client_event_id IS NOT NULL);
+
+
+--
+-- Name: index_profile_events_on_content_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_profile_events_on_content_id ON public.profile_events USING btree (content_id);
+
+
+--
+-- Name: index_profile_events_on_episode_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_profile_events_on_episode_id ON public.profile_events USING btree (episode_id);
+
+
+--
+-- Name: index_profile_events_on_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_profile_events_on_profile_id ON public.profile_events USING btree (profile_id);
+
+
+--
+-- Name: index_profile_events_on_profile_id_and_occurred_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_profile_events_on_profile_id_and_occurred_at ON public.profile_events USING btree (profile_id, occurred_at);
+
+
+--
+-- Name: index_profile_taste_profiles_on_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_profile_taste_profiles_on_profile_id ON public.profile_taste_profiles USING btree (profile_id);
+
+
+--
 -- Name: index_profiles_on_user_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3790,6 +3887,14 @@ ALTER TABLE ONLY public.episodes
 
 
 --
+-- Name: profile_events fk_rails_1cc9222ec3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profile_events
+    ADD CONSTRAINT fk_rails_1cc9222ec3 FOREIGN KEY (content_id) REFERENCES public.contents(id);
+
+
+--
 -- Name: likes fk_rails_1cf78c0e99; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3835,6 +3940,14 @@ ALTER TABLE ONLY public.content_content_descriptors
 
 ALTER TABLE ONLY public.cinelar_ads_house_ad_categories
     ADD CONSTRAINT fk_rails_2901ff9e0b FOREIGN KEY (house_ad_id) REFERENCES public.cinelar_ads_house_ads(id);
+
+
+--
+-- Name: profile_events fk_rails_2a3ff25c2a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profile_events
+    ADD CONSTRAINT fk_rails_2a3ff25c2a FOREIGN KEY (episode_id) REFERENCES public.episodes(id);
 
 
 --
@@ -3934,6 +4047,14 @@ ALTER TABLE ONLY public.likes
 
 
 --
+-- Name: profile_taste_profiles fk_rails_51a875c31d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profile_taste_profiles
+    ADD CONSTRAINT fk_rails_51a875c31d FOREIGN KEY (profile_id) REFERENCES public.profiles(id);
+
+
+--
 -- Name: contents fk_rails_5ac65b7dbc; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3947,6 +4068,14 @@ ALTER TABLE ONLY public.contents
 
 ALTER TABLE ONLY public.watch_party_sessions
     ADD CONSTRAINT fk_rails_64ed814eaf FOREIGN KEY (live_event_id) REFERENCES public.live_events(id);
+
+
+--
+-- Name: profile_events fk_rails_656ce66ea0; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profile_events
+    ADD CONSTRAINT fk_rails_656ce66ea0 FOREIGN KEY (profile_id) REFERENCES public.profiles(id);
 
 
 --
@@ -4201,11 +4330,13 @@ ALTER TABLE ONLY public.payments
 -- PostgreSQL database dump complete
 --
 
-\unrestrict SOKPtp6j28BkBVPh7e1HuWcYdwh978Yit0wTl6xdIU5WoAtjnQZdQjV0NDideAS
+\unrestrict egw9Ts4a4mqPN61KvChdE9PNKlqGIvdXeMOZCxdPaSiVh0CB8p9bE6fNnBOHhT4
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207100002'),
+('20261207100001'),
 ('20261207000001'),
 ('20261202000001'),
 ('20261201000002'),

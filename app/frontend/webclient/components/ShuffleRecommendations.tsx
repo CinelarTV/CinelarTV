@@ -196,6 +196,10 @@ export default defineComponent({
                         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                             <div
                                 class="shuffle-recommendations__preview cursor-pointer relative overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 to-black hover:scale-[1.02] transition-transform duration-300"
+                                data-track-impression="1"
+                                data-track-click="content_click"
+                                data-section="shuffle"
+                                data-content-id={String(item.id)}
                                 onClick={openModal}
                             >
                                 <div class="shuffle-recommendations__background absolute inset-0">

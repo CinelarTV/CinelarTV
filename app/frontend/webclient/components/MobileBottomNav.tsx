@@ -30,6 +30,20 @@ export default defineComponent({
                     match: (path: string) => path === '/',
                 },
                 {
+                    key: 'movies',
+                    to: '/movies',
+                    icon: 'clapperboard',
+                    label: 'Películas',
+                    match: (path: string) => path === '/movies',
+                },
+                {
+                    key: 'series',
+                    to: '/series',
+                    icon: 'playSquare',
+                    label: 'Series',
+                    match: (path: string) => path === '/series',
+                },
+                {
                     key: 'explore',
                     to: '/explore/browse',
                     icon: 'telescope',
@@ -69,16 +83,20 @@ export default defineComponent({
             const index = navItems.value.findIndex(item => isActive(item));
             return index >= 0 ? index : 0;
         });
+        const isCompact = computed(() => navItems.value.length > 5);
 
         return () => (
             <nav class="mobile-bottom-nav" aria-label="Navegacion principal movil">
                 <div
-                    class="mobile-bottom-nav__inner"
+                    class={[
+                        'mobile-bottom-nav__inner',
+                        isCompact.value && 'mobile-bottom-nav__inner--compact',
+                    ]}
                     style={{
                         '--mobile-nav-count': String(navItems.value.length),
                         '--mobile-nav-active-index': String(activeIndex.value),
-                        '--mobile-nav-gap': '6px',
-                        '--mobile-nav-padding-x': '10px',
+                        '--mobile-nav-gap': isCompact.value ? '3px' : '6px',
+                        '--mobile-nav-padding-x': isCompact.value ? '6px' : '10px',
                     }}
                 >
                     <span class="mobile-bottom-nav__active-pill" aria-hidden="true" />

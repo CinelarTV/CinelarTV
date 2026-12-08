@@ -47,7 +47,9 @@
                     <div v-if="filteredContents.length > 0" class="search-page__section">
                         <h2 class="search-page__section-title">Películas y Series</h2>
                         <div class="search-page__grid">
-                            <article v-for="item in filteredContents" :key="item.id" class="search-page__item">
+                            <article v-for="(item, index) in filteredContents" :key="item.id" class="search-page__item"
+                                data-track-impression="1" data-track-click="search_click" data-section="search"
+                                :data-content-id="item.id" :data-position="index">
                                 <ContentCard :data="item" />
                             </article>
                         </div>
@@ -97,6 +99,7 @@ import { ajax } from '../lib/Ajax';
 import ContentCard from '../components/content-card.vue';
 import cSpinner from "../components/c-spinner.tsx";
 import CIcon from "../components/c-icon.vue";
+import { track } from '../lib/telemetry';
 
 const searchQuery = ref('');
 const results = ref({ contents: [], people: [], categories: [] });
@@ -146,6 +149,7 @@ const search = async () => {
     activeFilter.value = 'all';
 
     try {
+        track('search', { query, source: 'search_view' });
         const { data } = await ajax.get('/search.json', {
             params: { query }
         });

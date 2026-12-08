@@ -2,7 +2,15 @@
 
 module HomeHelper
   def homepage_data
-    @homepage_data ||= begin
+    catalog_data(content_type: nil)
+  end
+
+  def catalog_data(content_type: nil)
+    @catalog_content_type = content_type
+    @top_10_content_by_country = nil
+
+    @catalog_data_by_type ||= {}
+    @catalog_data_by_type[content_type] ||= begin
       preload_content_badges
 
       ids_set = liked_content_ids
@@ -22,6 +30,16 @@ module HomeHelper
         content: sections
       }
     end
+  end
+
+  def current_catalog_type
+    @catalog_content_type
+  end
+
+  def for_type(scope)
+    return scope if current_catalog_type.blank?
+
+    scope.by_type(current_catalog_type)
   end
 
   def load_shuffle_recommendations
@@ -145,19 +163,20 @@ module HomeHelper
     rotation_bucket = Time.zone.now.hour / 3
     liked_hash = Digest::MD5.hexdigest(liked_ids.sort.join(","))
     disliked_hash = Digest::MD5.hexdigest(disliked_content_ids.sort.join(","))
-    cache_key = "homepage/banner_v2/#{profile.id}/#{liked_hash}/#{disliked_hash}/rot_#{rotation_bucket}"
+    type_key = current_catalog_type || "all"
+    cache_key = "homepage/banner_v2/#{type_key}/#{profile.id}/#{liked_hash}/#{disliked_hash}/rot_#{rotation_bucket}"
 
     CinelarTV.cache.fetch(cache_key, expires_in: 15.minutes) do
       category_weights = user_category_weights(liked_ids)
 
       # 1. Obtenemos un pool amplio (30 items) evaluados según la nueva fórmula de puntaje
-      candidate_ids = Content.where(available: true)
-                             .where.not(banner: nil)
-                             .where.not(id: disliked_content_ids.to_a)
-                             .left_joins(:content_analytic)
-                             .order(Arel.sql(banner_score_sql(category_weights, profile.id)))
-                             .limit(30)
-                             .pluck(:id)
+      candidate_ids = for_type(Content.where(available: true))
+                      .where.not(banner: nil)
+                      .where.not(id: disliked_content_ids.to_a)
+                      .left_joins(:content_analytic)
+                      .order(Arel.sql(banner_score_sql(category_weights, profile.id)))
+                      .limit(30)
+                      .pluck(:id)
 
       # 2. Aplicamos diversificación por géneros sobre los candidatos seleccionados
       selected_ids = apply_banner_diversity(candidate_ids, limit: 10)
@@ -178,11 +197,11 @@ module HomeHelper
                   "RANDOM()"
                 end
 
-    content_ids = Content.where(available: true)
-                         .where.not(banner: nil)
-                         .order(Arel.sql(order_sql))
-                         .limit(10)
-                         .pluck(:id)
+    content_ids = for_type(Content.where(available: true))
+                  .where.not(banner: nil)
+                  .order(Arel.sql(order_sql))
+                  .limit(10)
+                  .pluck(:id)
 
     contents_by_id = Content.where(id: content_ids).includes(:image_variants, :content_badges).index_by(&:id)
     content_ids.filter_map { |id| contents_by_id[id] }
@@ -292,11 +311,14 @@ module HomeHelper
   end
 
   def add_added_recently(liked_ids)
-    Content.added_recently.includes(:image_variants, :content_badges).limit(15).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    for_type(Content.added_recently).includes(:image_variants, :content_badges).limit(15).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_recommended_based_on_liked(_liked_ids)
-    recommendation = ProfileRecommendationService.new(current_profile).call(limit: 10)
+    recommendation = ProfileRecommendationService.new(current_profile).call(
+      limit: 10,
+      content_type: current_catalog_type
+    )
     items = recommendation[:items]
     return { title: nil, content: [], based_on: recommendation[:based_on] } if items.blank?
 
@@ -318,13 +340,13 @@ module HomeHelper
   def add_most_viewed(liked_ids)
     return [] unless SiteSetting.enable_most_viewed_section
 
-    Content.most_viewed(15).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    for_type(Content.most_viewed(15)).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_most_liked(liked_ids)
     return [] unless SiteSetting.enable_most_liked_section
 
-    Content.most_liked(15).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    for_type(Content.most_liked(15)).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_by_genre(liked_ids)
@@ -332,9 +354,12 @@ module HomeHelper
 
     per_page = 10
 
-    categories = Category
-      .joins(:contents)
-      .where(contents: { available: true })
+    categories_scope = Category.joins(:contents).where(contents: { available: true })
+    if current_catalog_type.present?
+      categories_scope = categories_scope.where(contents: { content_type: current_catalog_type })
+    end
+
+    categories = categories_scope
       .group("categories.id")
       .having("COUNT(contents.id) >= 3")
       .order(Arel.sql("COUNT(contents.id) DESC"))
@@ -345,10 +370,15 @@ module HomeHelper
 
     category_ids = categories.map(&:id)
 
-    content_ids_by_category = ContentCategory
+    content_ids_scope = ContentCategory
       .where(category_id: category_ids)
       .joins(:content)
       .where(contents: { available: true })
+    if current_catalog_type.present?
+      content_ids_scope = content_ids_scope.where(contents: { content_type: current_catalog_type })
+    end
+
+    content_ids_by_category = content_ids_scope
       .pluck(:category_id, :content_id)
       .group_by(&:first)
       .transform_values { |pairs| pairs.map(&:last) }
@@ -386,26 +416,31 @@ module HomeHelper
   def add_upcoming(_liked_ids)
     return [] unless SiteSetting.enable_upcoming_section
 
-    Content.public_upcoming.includes(:image_variants, :content_badges)
-           .map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    for_type(Content.public_upcoming).includes(:image_variants, :content_badges)
+                                    .map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_new_this_week(liked_ids)
-    Content.new_this_week.includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    for_type(Content.new_this_week).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_trending(liked_ids)
     return [] unless SiteSetting.enable_trending_section
 
-    Content.trending(15).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
+    for_type(Content.trending(15)).includes(:image_variants, :content_badges).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
   def add_continue_watching(_liked_ids)
     return [] unless current_profile.present?
 
-    latest_cw_ids = ContinueWatching
-                    .joins(:content)
-                    .where(profile_id: current_profile.id, finished: false, contents: { available: true })
+    cw_scope = ContinueWatching
+               .joins(:content)
+               .where(profile_id: current_profile.id, finished: false, contents: { available: true })
+    if current_catalog_type.present?
+      cw_scope = cw_scope.where(contents: { content_type: current_catalog_type })
+    end
+
+    latest_cw_ids = cw_scope
                     .select("DISTINCT ON (content_id) continue_watchings.id")
                     .order("content_id, last_watched_at DESC")
 
@@ -449,7 +484,8 @@ module HomeHelper
 
     liked_hash = Digest::MD5.hexdigest(liked_ids.sort.join(","))
     disliked_hash = Digest::MD5.hexdigest(disliked_content_ids.sort.join(","))
-    cache_key = "homepage/personal/#{current_profile.id}/#{liked_hash}/#{disliked_hash}"
+    type_key = current_catalog_type || "all"
+    cache_key = "homepage/personal/#{current_profile.id}/#{type_key}/#{liked_hash}/#{disliked_hash}"
 
     recommended_sections = CinelarTV.cache.fetch(cache_key, expires_in: 5.minutes) do
       result = []
@@ -476,7 +512,8 @@ module HomeHelper
   end
 
   def build_global_sections
-    sections = CinelarTV.cache.fetch("homepage/global_sections", expires_in: 15.minutes) do
+    cache_key = "homepage/global_sections/#{current_catalog_type || 'all'}"
+    sections = CinelarTV.cache.fetch(cache_key, expires_in: 15.minutes) do
       result = []
 
       upcoming = add_upcoming(Set.new)
@@ -569,6 +606,8 @@ module HomeHelper
       id: content.id,
       title: content.title,
       description: content.description,
+      content_type: content.content_type,
+      watch_path: "/watch/#{content.id}",
       banner: backdrop.dig("original", "webp"),
       poster: poster.dig("original", "webp"),
       banner_resized: backdrop.dig("medium", "webp"),
@@ -595,6 +634,9 @@ module HomeHelper
       return nil unless ip_info && ip_info[:country_code].present?
 
       content = CinelarTV.cache.read("top_10_content_#{ip_info[:country_code]}")
+      if content.present? && current_catalog_type.present?
+        content = content.select { |item| item[:content_type] == current_catalog_type }
+      end
 
       { country: ip_info[:country], content: content } if content.present?
     end

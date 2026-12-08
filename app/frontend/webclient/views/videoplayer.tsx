@@ -28,6 +28,7 @@ import { useChromecast } from "@/composables/useChromecast";
 import { AxiosError } from "axios";
 import PluginOutlet from "@/components/PluginOutlet";
 import pluginEvents from "@/lib/plugin-events";
+import { track } from "@/lib/telemetry";
 import PlayerSkipButton from "@/components/videoplayer/PlayerSkipButton";
 import PlayerNextEpisode from "@/components/videoplayer/PlayerNextEpisode";
 import PlayerSegmentAdmin from "@/components/videoplayer/PlayerSegmentAdmin";
@@ -286,7 +287,9 @@ export default defineComponent({
 
         // ---------- Playback state sync ----------
         let lastSeekTime = 0;
+        let seekFrom = 0;
         let lastPaused = true;
+        let hasPlayed = false;
 
         function syncPlaybackState() {
             const video = videoRef.value;
@@ -296,6 +299,14 @@ export default defineComponent({
             if (lastPaused !== currentPaused) {
                 lastPaused = currentPaused;
                 if (currentPaused) forceSaveProgress?.();
+                track(currentPaused ? 'pause' : (hasPlayed ? 'resume' : 'play_start'), {
+                    position_from: video.currentTime,
+                    source: 'player',
+                }, {
+                    contentId: contentId.value,
+                    episodeId: episodeId.value,
+                });
+                if (!currentPaused) hasPlayed = true;
                 pluginEvents.emit(currentPaused ? 'playback:pause' : 'playback:play', {
                     contentId: contentId.value,
                     episodeId: episodeId.value,
@@ -392,12 +403,34 @@ export default defineComponent({
             });
 
             eventManager.listen(video, 'timeupdate', syncPlaybackState);
-            eventManager.listen(video, 'seeking', () => { lastSeekTime = Date.now(); });
+            eventManager.listen(video, 'seeking', () => {
+                lastSeekTime = Date.now();
+                seekFrom = video.currentTime;
+            });
             eventManager.listen(video, 'seeked', () => {
                 if (lastSeekTime > 0 && Date.now() - lastSeekTime > 100) {
                     lastSeekTime = 0;
+                    track('seek', {
+                        position_from: seekFrom,
+                        position_to: video.currentTime,
+                    }, {
+                        contentId: contentId.value,
+                        episodeId: episodeId.value,
+                    });
                     forceSaveProgress?.();
                 }
+            });
+            eventManager.listen(video, 'ratechange', () => {
+                track('rate_change', { playback_rate: video.playbackRate }, {
+                    contentId: contentId.value,
+                    episodeId: episodeId.value,
+                });
+            });
+            eventManager.listen(video, 'ended', () => {
+                track('complete', { position_to: video.duration || video.currentTime }, {
+                    contentId: contentId.value,
+                    episodeId: episodeId.value,
+                });
             });
 
             eventManager.listen(document, 'fullscreenchange', () => {

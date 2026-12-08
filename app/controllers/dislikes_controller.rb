@@ -13,6 +13,7 @@ class DislikesController < ApplicationController
       current_profile.disliked_contents.delete(@content)
     else
       current_profile.disliked_contents << @content
+      track_feedback(:dislike)
     end
 
     clearDislikedCache
@@ -42,6 +43,7 @@ class DislikesController < ApplicationController
       current_profile.disliked_contents.delete(@content)
     else
       current_profile.disliked_contents << @content
+      track_feedback(:dislike)
     end
 
     clearDislikedCache
@@ -60,6 +62,10 @@ class DislikesController < ApplicationController
       error: "missing_profile",
       message: "Please select a profile to perform this action"
     }, status: :unprocessable_entity
+  end
+
+  def track_feedback(event_type)
+    EventTracker.track(profile: current_profile, content: @content, event_type: event_type)
   end
 
   def clearDislikedCache

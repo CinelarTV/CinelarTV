@@ -14,6 +14,7 @@ class LikesController < ApplicationController
       current_profile.liked_contents.delete(@content)
     else
       current_profile.liked_contents << @content
+      track_feedback(:like)
     end
 
     clearLikedCache
@@ -42,6 +43,7 @@ class LikesController < ApplicationController
       current_profile.liked_contents.delete(@content)
     else
       current_profile.liked_contents << @content
+      track_feedback(:like)
     end
 
     clearLikedCache
@@ -60,6 +62,10 @@ class LikesController < ApplicationController
       error: "missing_profile",
       message: "Please select a profile to perform this action"
     }, status: :unprocessable_entity
+  end
+
+  def track_feedback(event_type)
+    EventTracker.track(profile: current_profile, content: @content, event_type: event_type)
   end
 
   def clearLikedCache

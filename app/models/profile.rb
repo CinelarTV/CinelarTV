@@ -10,6 +10,8 @@ class Profile < ApplicationRecord
   has_and_belongs_to_many :liked_contents, class_name: "Content", join_table: "likes"
   has_and_belongs_to_many :disliked_contents, class_name: "Content", join_table: "dislikes"
   has_many :watch_sessions, dependent: :destroy
+  has_many :profile_events, dependent: :destroy
+  has_one :profile_taste_profile, dependent: :destroy
 
 
   # Lista de IDs de avatares por defecto. Úsese como fuente única para el json y validaciones.

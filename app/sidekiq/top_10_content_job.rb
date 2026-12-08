@@ -26,6 +26,7 @@ class Top10ContentJob
           title: content.title,
           description: content.description,
           content_type: content.content_type,
+          watch_path: "/watch/#{content.id}",
           year: content.year,
           banner: content.image_url_for("backdrop"),
           poster: content.image_url_for("poster"),

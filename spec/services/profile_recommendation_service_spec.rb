@@ -61,4 +61,20 @@ RSpec.describe ProfileRecommendationService do
 
     expect(items.map(&:id)).not_to include(disliked.id, unavailable.id)
   end
+
+  it "restricts recommendations to the requested content type" do
+    liked_series = create(:content, title: "Liked series", content_type: "TVSHOW")
+    movie_candidate = create(:content, title: "Movie candidate", content_type: "MOVIE")
+    series_candidate = create(:content, title: "Series candidate", content_type: "TVSHOW")
+    [liked_series, movie_candidate, series_candidate].each do |content|
+      ContentCategory.create!(content: content, category: category)
+    end
+    create(:like, profile: profile, content: liked_series)
+
+    result = described_class.new(profile).call(limit: 10, content_type: "MOVIE")
+
+    expect(result[:items].map(&:content_type).uniq).to eq(["MOVIE"])
+    expect(result[:items].map(&:id)).to include(movie_candidate.id)
+    expect(result[:items].map(&:id)).not_to include(series_candidate.id)
+  end
 end

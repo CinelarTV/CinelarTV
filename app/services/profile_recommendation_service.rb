@@ -9,13 +9,15 @@ class ProfileRecommendationService
     @profile = profile
   end
 
-  def call(limit: 10)
+  def call(limit: 10, content_type: nil)
+    @content_type = content_type
+    @taste = taste_data
     liked_ids = @profile.liked_contents.pluck(:id)
     disliked_ids = @profile.disliked_contents.pluck(:id)
-    sessions = recent_meaningful_sessions
-    signals = build_signals(liked_ids, sessions)
+    hidden_ids = @profile.watch_sessions.where(hidden_from_history: true).pluck(:content_id)
+    signals = normalized_signals(liked_ids)
     unfinished_ids = @profile.continue_watchings.where(finished: false).pluck(:content_id)
-    excluded_ids = (liked_ids + disliked_ids + unfinished_ids).uniq
+    excluded_ids = (liked_ids + disliked_ids + hidden_ids + unfinished_ids).uniq
 
     if signals.empty?
       return {
@@ -25,21 +27,49 @@ class ProfileRecommendationService
       }
     end
 
-    category_weights = build_category_weights(signals)
+    category_weights = taste_weights("categories")
+    category_weights = build_category_weights(signals) if category_weights.empty?
     return popular_result(excluded_ids + signals.keys, limit) if category_weights.empty?
 
+    person_weights = taste_weights("people")
+    decade_weights = taste_weights("decades")
+    type_weights = taste_weights("content_types")
+
     candidates = category_candidates(category_weights.keys, excluded_ids + signals.keys)
+    candidates += person_candidates(person_weights.keys, excluded_ids + signals.keys)
+    candidates = candidates.uniq(&:id)
     return popular_result(excluded_ids + signals.keys, limit) if candidates.empty?
 
-    ranked = rank_candidates(candidates, category_weights)
+    ranked = rank_candidates(candidates, category_weights, person_weights, decade_weights, type_weights)
     {
       items: diversify(ranked, category_weights, limit),
-      based_on: liked_ids.any? ? "like" : "watch",
-      title: source_title(liked_ids, sessions)
+      based_on: based_on(liked_ids),
+      title: source_title(liked_ids, signals)
     }
   end
 
   private
+
+  def taste_data
+    stored = ProfileTasteProfile.find_by(profile_id: @profile.id)
+    return stored.data if stored&.data.present?
+
+    ProfileTasteService.new(@profile).compute
+  rescue StandardError => e
+    Rails.logger.warn("[Recommendations] Could not load taste profile: #{e.class} - #{e.message}")
+    {}
+  end
+
+  def normalized_signals(liked_ids)
+    raw = @taste["signals"] || {}
+    signals = raw.each_with_object({}) { |(id, weight), result| result[id.to_s] = weight.to_f }
+    signals = build_signals(liked_ids, recent_meaningful_sessions) if signals.empty?
+    signals
+  end
+
+  def taste_weights(key)
+    (@taste[key] || {}).each_with_object({}) { |(id, weight), result| result[id.to_s] = weight.to_f }
+  end
 
   def popular_result(excluded_ids, limit)
     {
@@ -78,34 +108,79 @@ class ProfileRecommendationService
     category_weights
   end
 
-  def category_candidates(category_ids, excluded_ids)
-    Content.available
-           .joins(:content_categories)
-           .where(content_categories: { category_id: category_ids })
-           .where.not(id: excluded_ids)
-           .left_joins(:content_analytic)
-           .group("contents.id", "content_analytics.id")
-           .order(Arel.sql("COALESCE(content_analytics.total_views, 0) DESC"))
-           .limit(MAX_CANDIDATES)
-           .includes(:image_variants, :content_badges, :content_analytic)
-           .to_a
+  def candidate_scope
+    scope = Content.available
+    scope = scope.by_type(@content_type) if @content_type.present?
+    scope
   end
 
-  def rank_candidates(candidates, category_weights)
-    category_map = ContentCategory.where(content_id: candidates.map(&:id))
-                                  .pluck(:content_id, :category_id)
-                                  .group_by(&:first)
+  def category_candidates(category_ids, excluded_ids)
+    candidate_scope
+      .joins(:content_categories)
+      .where(content_categories: { category_id: category_ids })
+      .where.not(id: excluded_ids)
+      .left_joins(:content_analytic)
+      .group("contents.id", "content_analytics.id")
+      .order(Arel.sql("COALESCE(content_analytics.total_views, 0) DESC"))
+      .limit(MAX_CANDIDATES)
+      .includes(:image_variants, :content_badges, :content_analytic)
+      .to_a
+  end
 
-    scored_candidates = candidates.map do |content|
-      categories = (category_map[content.id] || []).map(&:last)
-      affinity = categories.sum { |category_id| category_weights[category_id] }
+  def person_candidates(person_ids, excluded_ids)
+    return [] if person_ids.empty?
+
+    candidate_scope
+      .joins(:cast_members)
+      .where(cast_members: { person_id: person_ids })
+      .where.not(id: excluded_ids)
+      .left_joins(:content_analytic)
+      .group("contents.id", "content_analytics.id")
+      .order(Arel.sql("COALESCE(content_analytics.total_views, 0) DESC"))
+      .limit(MAX_CANDIDATES)
+      .includes(:image_variants, :content_badges, :content_analytic)
+      .to_a
+  end
+
+  def rank_candidates(candidates, category_weights, person_weights, decade_weights, type_weights)
+    ids = candidates.map(&:id)
+
+    categories_by_content = ContentCategory.where(content_id: ids).pluck(:content_id, :category_id).group_by(&:first)
+    people_by_content = CastMember.where(content_id: ids).pluck(:content_id, :person_id).group_by(&:first)
+    metadata = Content.where(id: ids).pluck(:id, :year, :content_type).index_by(&:first)
+
+    scored = candidates.map do |content|
+      categories = (categories_by_content[content.id] || []).map(&:last)
+      people = (people_by_content[content.id] || []).map(&:last)
+      year, content_type = metadata[content.id]&.values_at(1, 2)
+
+      weights = {
+        categories: category_weights,
+        people: person_weights,
+        decades: decade_weights,
+        types: type_weights
+      }
+      affinity = affinity_for(categories, people, year, content_type, weights)
       views = [content.content_analytic&.total_views.to_i, 1].max
       freshness = [30.0 - ((Time.current - content.created_at) / 1.day), 0].max
       score = affinity + (Math.log(views) * 0.4) + (freshness * 0.03) + (rand * 0.2)
       [content, score, categories]
     end
 
-    scored_candidates.sort_by { |(_, score, _)| -score }
+    scored.sort_by { |(_, score, _)| -score }
+  end
+
+  def affinity_for(categories, people, year, content_type, weights)
+    affinity = categories.sum { |id| weights[:categories][id].to_f }
+    affinity += people.sum { |id| weights[:people][id].to_f } * 0.6
+
+    if year.present?
+      decade = (year.to_i / 10) * 10
+      affinity += weights[:decades][decade.to_s].to_f * 0.2
+    end
+    affinity += weights[:types][content_type].to_f * 0.3 if content_type.present?
+
+    affinity
   end
 
   def diversify(ranked, category_weights, limit)
@@ -113,7 +188,7 @@ class ProfileRecommendationService
     category_counts = Hash.new(0)
 
     ranked.each do |content, _score, categories|
-      primary_category = categories.max_by { |category_id| category_weights[category_id] }
+      primary_category = categories.max_by { |category_id| category_weights[category_id].to_f }
       next if primary_category && category_counts[primary_category] >= 3
 
       selected << content
@@ -135,18 +210,24 @@ class ProfileRecommendationService
   end
 
   def popular_fallback(excluded_ids, limit)
-    Content.most_viewed([limit, 100].min)
-           .where.not(id: excluded_ids)
-           .includes(:image_variants, :content_badges, :content_analytic)
-           .to_a
+    scope = Content.most_viewed([limit, 100].min).where.not(id: excluded_ids)
+    scope = scope.by_type(@content_type) if @content_type.present?
+
+    scope.includes(:image_variants, :content_badges, :content_analytic).to_a
   end
 
-  def source_title(liked_ids, sessions)
-    if liked_ids.any?
-      Content.where(id: liked_ids).order(updated_at: :desc).pick(:title)
-    else
-      content_id = sessions.first&.content_id
-      Content.where(id: content_id).pick(:title) if content_id
+  def based_on(liked_ids)
+    @taste["based_on"].presence || (liked_ids.any? ? "like" : "watch")
+  end
+
+  def source_title(liked_ids, signals)
+    @taste["source_title"].presence || begin
+      if liked_ids.any?
+        Content.where(id: liked_ids).order(updated_at: :desc).pick(:title)
+      else
+        content_id = signals.max_by(&:last)&.first
+        Content.where(id: content_id).pick(:title) if content_id
+      end
     end
   end
 end

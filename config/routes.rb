@@ -42,6 +42,8 @@ Rails.application.routes.draw do
 
   get "explore" => "home#homepage", as: :explore
   get "explore/browse" => "home#browse", as: :explore_browse
+  get "/movies", to: "home#movies", as: :movies
+  get "/series", to: "home#series", as: :series
   get "shuffle_recommendations" => "home#shuffle_recommendations"
   get "/history", to: "home#history", as: :watch_history
   delete "/history/:id", to: "home#hide_history", as: :hide_watch_history
@@ -74,6 +76,9 @@ Rails.application.routes.draw do
   get  "/user/linked-accounts", to: "user_account#linked_accounts"
 
   get "/search", to: "contents#search"
+
+  # Personalization telemetry (batched client events)
+  post "/events/batch", to: "events#batch"
 
   post "/contents/:id/like", to: "likes#like"
   post "/contents/:id/unlike", to: "likes#unlike"

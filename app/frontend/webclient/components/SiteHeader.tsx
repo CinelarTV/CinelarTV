@@ -7,6 +7,8 @@ import { RouterLink } from "vue-router";
 
 const headerItems = [
     { to: '/', title: 'Inicio', icon: 'home', showItem: true },
+    { to: '/movies', title: 'Películas', icon: 'clapperboard', showItem: true },
+    { to: '/series', title: 'Series', icon: 'playSquare', showItem: true },
     { to: '/explore/browse', title: 'Explorar', icon: 'telescope', showItem: true },
     { to: '/search', title: 'Buscar', icon: 'search', showItem: true },
     { to: '/collections', title: 'Mi Colección', icon: 'bookmark', showItem: true },

@@ -5,32 +5,29 @@ class HomeController < ApplicationController
   include HomeHelper
 
   def homepage
-    @title = nil
-    @description = SiteSetting.site_description.presence
-    @banner = SiteSetting.site_logo
+    set_home_metadata
 
     respond_to do |format|
       format.html
-      format.json do
-        # ETag compuesto: cambia cuando el catálogo, el perfil o el progreso de
-        # visualización del usuario cambian.
-        latest_updated = Content.maximum(:updated_at) || Time.current
-        profile_version = current_profile&.updated_at.to_i
-        cw_version = if current_profile
-                       ContinueWatching.where(profile_id: current_profile.id)
-                                       .maximum(:updated_at).to_i
-                     else
-                       0
-                     end
-        watch_history_version = current_profile&.watch_sessions&.maximum(:updated_at)&.to_i || 0
-        composite_etag = Digest::MD5.hexdigest(
-          "#{latest_updated.to_i}-#{profile_version}-#{cw_version}-#{watch_history_version}"
-        )
+      format.json { render_catalog(nil) }
+    end
+  end
 
-        if stale?(last_modified: latest_updated, etag: composite_etag, public: false)
-          render json: homepage_data
-        end
-      end
+  def movies
+    set_home_metadata
+
+    respond_to do |format|
+      format.html { render "application/index" }
+      format.json { render_catalog("MOVIE") }
+    end
+  end
+
+  def series
+    set_home_metadata
+
+    respond_to do |format|
+      format.html { render "application/index" }
+      format.json { render_catalog("TVSHOW") }
     end
   end
 
@@ -129,6 +126,12 @@ class HomeController < ApplicationController
     current_profile.watch_sessions
                    .where(content_id: session_to_hide.content_id, episode_id: session_to_hide.episode_id)
                    .update_all(hidden_from_history: true, updated_at: Time.current)
+    EventTracker.track(
+      profile: current_profile,
+      content: session_to_hide.content,
+      episode: session_to_hide.episode,
+      event_type: :hide
+    )
     CinelarTV.cache.delete_matched("homepage/personal/#{current_profile.id}/*")
     head :no_content
   rescue ActiveRecord::RecordNotFound
@@ -147,6 +150,36 @@ class HomeController < ApplicationController
   end
 
   private
+
+  def set_home_metadata
+    @title = nil
+    @description = SiteSetting.site_description.presence
+    @banner = SiteSetting.site_logo
+  end
+
+  def render_catalog(content_type)
+    # ETag compuesto: cambia cuando el catálogo, el perfil o el progreso de
+    # visualización del usuario cambian, y es distinto para cada tipo.
+    latest_updated = Content.maximum(:updated_at) || Time.current
+    profile_version = current_profile&.updated_at.to_i
+    cw_version = if current_profile
+                   ContinueWatching.where(profile_id: current_profile.id).maximum(:updated_at).to_i
+                 else
+                   0
+                 end
+    watch_history_version = if current_profile
+                              current_profile.watch_sessions.maximum(:updated_at).to_i
+                            else
+                              0
+                            end
+    composite_etag = Digest::MD5.hexdigest(
+      "#{content_type}-#{latest_updated.to_i}-#{profile_version}-#{cw_version}-#{watch_history_version}"
+    )
+
+    return unless stale?(last_modified: latest_updated, etag: composite_etag, public: false)
+
+    render json: catalog_data(content_type: content_type)
+  end
 
   def history_item_payload(session)
     content = session.content
