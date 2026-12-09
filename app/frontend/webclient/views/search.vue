@@ -60,7 +60,7 @@
                         <div class="search-page__people-grid">
                             <article v-for="person in results.people" :key="person.id" class="search-page__person">
                                 <div class="search-page__person-avatar">
-                                    <img v-if="person.profile_path" :src="person.profile_path" :alt="person.name" />
+                                    <img v-if="person.avatar_url || person.profile_path" :src="person.avatar_url || person.profile_path" :alt="person.name" />
                                     <c-icon v-else icon="user" :size="32" />
                                 </div>
                                 <span class="search-page__person-name">{{ person.name }}</span>

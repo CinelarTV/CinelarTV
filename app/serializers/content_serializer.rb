@@ -147,13 +147,15 @@ class ContentSerializer < ApplicationSerializer
   end
 
   def cast_members
-    object.cast_members.includes(:person).ordered.map do |cm|
+    object.cast_members.includes(person: :image_variants).ordered.map do |cm|
       {
         id: cm.id,
+        person_id: cm.person_id,
         character_name: cm.character_name,
         order: cm.order,
         name: cm.person&.name,
-        profile_path: cm.person&.profile_path
+        profile_path: cm.person&.profile_path,
+        avatar_url: cm.person&.avatar_url
       }
     end
   end

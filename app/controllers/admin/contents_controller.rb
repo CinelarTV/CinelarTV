@@ -327,6 +327,7 @@ module Admin
           update_params[:content_rating_code] = nil
         end
         @content.update!(update_params)
+        lock_manual_metadata(update_params)
         assign_descriptors_from_keys(@content, descriptor_keys) if descriptor_keys
         audit_logger.log_content_update(@content)
         render json: { message: "Content updated successfully", status: :ok }
@@ -425,9 +426,13 @@ module Admin
 
         person = Person.find_or_initialize_by(tmdb_id: person_data.id)
         person.name = person_data.name || "Unknown"
+        previous_profile_path = person.profile_path
         person.profile_path = person_data.profile_path.presence || person.profile_path
         person.known_for_department = person_data.known_for_department || "Acting"
         person.save! if person.changed?
+        if person.profile_path.present? && person.profile_path != previous_profile_path
+          TmdbAvatarFetcher.new(person).call(force: true)
+        end
 
         cast_member = CastMember.find_or_initialize_by(content: @content, person: person)
         cast_member.character_name = person_data.character
@@ -446,12 +451,74 @@ module Admin
       render json: { error: "An error occurred: #{e.message}" }, status: :unprocessable_entity
     end
 
+    # Añade una persona al reparto a mano: existente (person_id) o nueva (person[name]).
+    def add_cast_member
+      person = find_or_create_cast_person
+      return if person.nil?
+
+      cast_member = CastMember.find_or_initialize_by(content: @content, person: person)
+      cast_member.character_name = params[:character_name].presence || cast_member.character_name
+      cast_member.order = params[:order].presence || cast_member.order || 999
+      cast_member.save!
+      @content.lock_metadata!(:cast)
+      @content.save! if @content.metadata_overrides_changed?
+
+      render json: {
+        message: "Cast member added",
+        cast_member: {
+          id: cast_member.id, person_id: person.id, character_name: cast_member.character_name,
+          order: cast_member.order, name: person.name, profile_path: person.profile_path,
+          avatar_url: person.avatar_url
+        }
+      }, status: :created
+    rescue ActiveRecord::RecordInvalid => e
+      render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
+    end
+
     def remove_cast_member
       cast_member = @content.cast_members.find(params[:cast_member_id])
+      tmdb_person_id = cast_member.person&.tmdb_id
       cast_member.destroy
+      if tmdb_person_id.present?
+        CastMemberExclusion.find_or_create_by!(content: @content, tmdb_person_id: tmdb_person_id)
+      end
       render json: { message: "Cast member removed" }, status: :ok
     rescue ActiveRecord::RecordNotFound
       render json: { error: "Cast member not found" }, status: :not_found
+    end
+
+    def find_or_create_cast_person
+      if params[:person_id].present?
+        Person.find(params[:person_id])
+      elsif params.dig(:person, :name).present?
+        attrs = params.require(:person).permit(
+          :name, :known_for_department, :profile_path, :biography,
+          :birthday, :deathday, :place_of_birth, :gender, :popularity
+        )
+        person = Person.new(attrs.merge(known_for_department: attrs[:known_for_department].presence || "Acting"))
+        if person.save
+          person
+        else
+          render json: { errors: person.errors.full_messages }, status: :unprocessable_entity
+          nil
+        end
+      else
+        render json: { error: "person_id or person[name] is required" }, status: :unprocessable_entity
+        nil
+      end
+    rescue ActiveRecord::RecordNotFound
+      render json: { error: "Person not found" }, status: :not_found
+      nil
+    end
+
+    # Marca como bloqueados los campos de metadatos editados a mano para que
+    # el sync de TMDB no los pise (ver TmdbMetadataSyncService).
+    def lock_manual_metadata(update_params)
+      @content.lock_metadata!(:year) if update_params.key?(:year)
+      @content.lock_metadata!(:categories) if update_params.key?(:category_ids)
+      @content.lock_metadata!(:language) if update_params.key?(:original_language)
+      @content.lock_metadata!(:country) if update_params.key?(:origin_country)
+      @content.save! if @content.metadata_overrides_changed?
     end
 
     def sync_logo_from_tmdb
@@ -848,7 +915,7 @@ module Admin
         { id: vs.id, url: vs.url, quality: vs.quality, format: vs.format, storage_location: vs.storage_location }
       end
 
-      content_data[:cast_members] = content.cast_members.includes(:person).ordered.map do |cm|
+      content_data[:cast_members] = content.cast_members.includes(person: :image_variants).ordered.map do |cm|
         {
           id: cm.id,
           character_name: cm.character_name,

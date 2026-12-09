@@ -23,11 +23,27 @@ class Content < ApplicationRecord
 
   def as_json(options = {})
     super(options.merge(only: %i[id title description banner cover content_type year available premium trailer_url
-                                 tmdb_id scheduled_launch_at]))
+                                 tmdb_id scheduled_launch_at original_language origin_country
+                                 metadata_synced_at manual_metadata metadata_overrides]))
+  end
+
+  # Campos que el admin editó a mano: el sync de TMDB no debe pisarlos.
+  METADATA_OVERRIDE_FIELDS = %w[year categories cast language country].freeze
+
+  def metadata_locked?(field)
+    manual_metadata? || (metadata_overrides || {})[field.to_s].present?
+  end
+
+  def lock_metadata!(field)
+    field = field.to_s
+    return if METADATA_OVERRIDE_FIELDS.exclude?(field)
+
+    self.metadata_overrides = (metadata_overrides || {}).merge(field => true)
   end
 
   has_many :seasons, dependent: :destroy
   has_many :cast_members, dependent: :destroy
+  has_many :cast_member_exclusions, dependent: :destroy
   has_many :people, through: :cast_members
   has_many :continue_watchings, dependent: :destroy
   has_and_belongs_to_many :liking_profiles, class_name: "Profile", join_table: "likes"

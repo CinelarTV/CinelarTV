@@ -324,9 +324,9 @@ export default defineComponent({
                                                 {content.castMembers.map((cm: any) => (
                                                     <div key={cm.id} class="content-cast__card">
                                                         <div class="content-cast__card-img-wrapper">
-                                                            {cm.profile_path ? (
+                                                            {cm.avatar_url || cm.profile_path ? (
                                                                 <img
-                                                                    src={`https://image.tmdb.org/t/p/w185${cm.profile_path}`}
+                                                                    src={cm.avatar_url || `https://image.tmdb.org/t/p/w185${cm.profile_path}`}
                                                                     alt={cm.name}
                                                                     class="content-cast__card-img"
                                                                     loading="lazy"

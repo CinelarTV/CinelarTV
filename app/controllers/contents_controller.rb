@@ -32,7 +32,9 @@ class ContentsController < ApplicationController
             content.as_json(only: %i[id title description banner content_type year], methods: [:available])
                     .merge("content_badge" => content.content_badge_data)
           },
-          people: result[:people].as_json(only: %i[id name profile_path]),
+          people: result[:people].includes(:image_variants).map { |person|
+            person.as_json(only: %i[id name profile_path]).merge("avatar_url" => person.avatar_url)
+          },
           categories: result[:categories].as_json(only: %i[id name]),
           meta: result[:meta]
         }

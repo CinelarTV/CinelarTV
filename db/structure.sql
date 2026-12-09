@@ -1,4 +1,4 @@
-\restrict egw9Ts4a4mqPN61KvChdE9PNKlqGIvdXeMOZCxdPaSiVh0CB8p9bE6fNnBOHhT4
+\restrict 5t0vyPyxafLSdBoWFf5B5ZlPW0kClUV3xjDy36JawkXV6YC5zD1TmAs7nqJuOLK
 
 -- Dumped from database version 15.18
 -- Dumped by pg_dump version 15.18
@@ -77,7 +77,7 @@ COMMENT ON EXTENSION unaccent IS 'text search dictionary that removes accents';
 CREATE FUNCTION public.immutable_unaccent(text) RETURNS text
     LANGUAGE sql IMMUTABLE
     AS $_$
-  SELECT unaccent('unaccent', $1)
+  SELECT public.unaccent($1)
 $_$;
 
 
@@ -185,6 +185,19 @@ CREATE SEQUENCE public.backups_id_seq
 --
 
 ALTER SEQUENCE public.backups_id_seq OWNED BY public.backups.id;
+
+
+--
+-- Name: cast_member_exclusions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cast_member_exclusions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    content_id uuid NOT NULL,
+    tmdb_person_id integer NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
 
 
 --
@@ -545,7 +558,12 @@ CREATE TABLE public.contents (
     search_data tsvector,
     content_rating_id uuid,
     content_rating_code character varying,
-    upcoming_public boolean DEFAULT false NOT NULL
+    upcoming_public boolean DEFAULT false NOT NULL,
+    original_language character varying,
+    origin_country character varying,
+    metadata_synced_at timestamp(6) without time zone,
+    manual_metadata boolean DEFAULT false NOT NULL,
+    metadata_overrides jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 
@@ -1038,12 +1056,18 @@ CREATE TABLE public.payments (
 
 CREATE TABLE public.people (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    tmdb_id integer NOT NULL,
+    tmdb_id integer,
     name character varying NOT NULL,
     profile_path character varying,
     known_for_department character varying DEFAULT 'Acting'::character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    biography text,
+    birthday date,
+    deathday date,
+    place_of_birth character varying,
+    gender integer,
+    popularity double precision
 );
 
 
@@ -1966,6 +1990,14 @@ ALTER TABLE ONLY public.backups
 
 
 --
+-- Name: cast_member_exclusions cast_member_exclusions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cast_member_exclusions
+    ADD CONSTRAINT cast_member_exclusions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: cast_members cast_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2569,6 +2601,20 @@ CREATE INDEX index_backups_on_status ON public.backups USING btree (status);
 
 
 --
+-- Name: index_cast_member_exclusions_on_content_and_person; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_cast_member_exclusions_on_content_and_person ON public.cast_member_exclusions USING btree (content_id, tmdb_person_id);
+
+
+--
+-- Name: index_cast_member_exclusions_on_content_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_cast_member_exclusions_on_content_id ON public.cast_member_exclusions USING btree (content_id);
+
+
+--
 -- Name: index_cast_members_on_content_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2797,6 +2843,20 @@ CREATE INDEX index_contents_on_content_rating_id ON public.contents USING btree 
 --
 
 CREATE INDEX index_contents_on_content_type ON public.contents USING btree (content_type);
+
+
+--
+-- Name: index_contents_on_origin_country; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_contents_on_origin_country ON public.contents USING btree (origin_country);
+
+
+--
+-- Name: index_contents_on_original_language; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_contents_on_original_language ON public.contents USING btree (original_language);
 
 
 --
@@ -3188,7 +3248,7 @@ CREATE INDEX index_oauth_identities_on_user_id ON public.oauth_identities USING 
 -- Name: index_one_open_subscription_per_user; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX index_one_open_subscription_per_user ON public.subscriptions USING btree (user_id) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'active'::character varying, 'past_due'::character varying, 'cancelled'::character varying])::text[]));
+CREATE UNIQUE INDEX index_one_open_subscription_per_user ON public.subscriptions USING btree (user_id) WHERE ((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('active'::character varying)::text, ('past_due'::character varying)::text, ('cancelled'::character varying)::text]));
 
 
 --
@@ -3217,6 +3277,13 @@ CREATE UNIQUE INDEX index_payments_remote_invoice_id ON public.payments USING bt
 --
 
 CREATE UNIQUE INDEX index_payments_remote_payment_id ON public.payments USING btree (provider_key, provider_payment_id) WHERE (provider_payment_id IS NOT NULL);
+
+
+--
+-- Name: index_people_on_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_people_on_name ON public.people USING btree (name);
 
 
 --
@@ -4079,6 +4146,14 @@ ALTER TABLE ONLY public.profile_events
 
 
 --
+-- Name: cast_member_exclusions fk_rails_658e136dcc; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cast_member_exclusions
+    ADD CONSTRAINT fk_rails_658e136dcc FOREIGN KEY (content_id) REFERENCES public.contents(id);
+
+
+--
 -- Name: content_content_descriptors fk_rails_67cc5e3269; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4330,11 +4405,13 @@ ALTER TABLE ONLY public.payments
 -- PostgreSQL database dump complete
 --
 
-\unrestrict egw9Ts4a4mqPN61KvChdE9PNKlqGIvdXeMOZCxdPaSiVh0CB8p9bE6fNnBOHhT4
+\unrestrict 5t0vyPyxafLSdBoWFf5B5ZlPW0kClUV3xjDy36JawkXV6YC5zD1TmAs7nqJuOLK
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208234123'),
+('20261208234121'),
 ('20261207100002'),
 ('20261207100001'),
 ('20261207000001'),

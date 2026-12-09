@@ -52,6 +52,17 @@ namespace :admin do
   delete "/content-manager/:id/backdrops/:locale", to: "contents#delete_localized_backdrop"
   post "/content-manager/:id/sync-rating", to: "contents#sync_rating_from_tmdb"
   delete "/content-manager/:id/cast-members/:cast_member_id", to: "contents#remove_cast_member"
+  post "/content-manager/:id/cast-members", to: "contents#add_cast_member"
+
+  # People (actores / reparto) management
+  get "/people", to: "people#index"
+  post "/people", to: "people#create"
+  get "/people/:id", to: "people#show"
+  put "/people/:id", to: "people#update"
+  patch "/people/:id", to: "people#update"
+  delete "/people/:id", to: "people#destroy"
+  post "/people/:id/avatar", to: "people#avatar"
+  delete "/people/:id/avatar", to: "people#destroy_avatar"
   post "/content-manager/:id/seasons", to: "contents#create_season"
   put "/content-manager/:id/seasons/:season_id", to: "contents#update_season"
   delete "/content-manager/:id/seasons/:season_id", to: "contents#delete_season"

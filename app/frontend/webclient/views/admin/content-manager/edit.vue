@@ -685,7 +685,27 @@
               <p v-else class="text-sm">Sin TMDB ID — asigna uno para poder importar el cast.</p>
             </div>
 
-            <div v-else class="edit-card__cast-grid">
+            <div class="cast-add-form">
+              <input
+                v-model="newCastName"
+                class="cast-add-form__input"
+                type="text"
+                placeholder="Nombre de la persona (nueva o existente)"
+                @keyup.enter="addManualCast"
+              />
+              <input
+                v-model="newCastCharacter"
+                class="cast-add-form__input"
+                type="text"
+                placeholder="Personaje (opcional)"
+                @keyup.enter="addManualCast"
+              />
+              <button class="cast-add-form__btn" :disabled="addingCast || !newCastName.trim()" @click="addManualCast">
+                {{ addingCast ? 'Añadiendo…' : 'Añadir al cast' }}
+              </button>
+            </div>
+
+            <div v-if="content.cast_members?.length" class="edit-card__cast-grid">
               <div
                 v-for="cm in content.cast_members"
                 :key="cm.id"
@@ -693,8 +713,8 @@
               >
                 <div class="cast-card__photo">
                   <img
-                    v-if="cm.person?.profile_path"
-                    :src="`https://image.tmdb.org/t/p/w185${cm.person.profile_path}`"
+                    v-if="cm.person?.avatar_url || cm.person?.profile_path"
+                    :src="cm.person?.avatar_url || `https://image.tmdb.org/t/p/w185${cm.person.profile_path}`"
                     :alt="cm.person?.name"
                     loading="lazy"
                   />
@@ -702,6 +722,10 @@
                 </div>
                 <p class="cast-card__name">{{ cm.person?.name }}</p>
                 <p class="cast-card__character">{{ cm.character_name }}</p>
+                <label class="cast-card__avatar-btn" title="Cambiar foto">
+                  Foto
+                  <input type="file" accept="image/*" hidden @change="(e) => onAvatarChange(e, cm.person?.id)" />
+                </label>
                 <button class="cast-card__remove" @click="removeCastMember(cm.id)">
                   <CIcon icon="x" :size="12" />
                 </button>
@@ -1072,6 +1096,43 @@ const removeCastMember = async (id) => {
   await ajax.delete(`/admin/content-manager/${contentId}/cast-members/${id}.json`);
   toast.success('Miembro eliminado');
   await fetchContent();
+};
+
+const newCastName = ref('');
+const newCastCharacter = ref('');
+const addingCast = ref(false);
+
+const addManualCast = async () => {
+  const name = newCastName.value.trim();
+  if (!name || addingCast.value) return;
+  addingCast.value = true;
+  try {
+    // Reutiliza la persona si ya existe con ese nombre exacto; si no, el backend la crea manual.
+    const { data } = await ajax.get('/admin/people.json', { params: { q: name } });
+    const existing = (data.data || []).find((p) => p.name?.toLowerCase() === name.toLowerCase());
+    const payload = existing
+      ? { person_id: existing.id, character_name: newCastCharacter.value.trim() || undefined }
+      : { person: { name }, character_name: newCastCharacter.value.trim() || undefined };
+    await ajax.post(`/admin/content-manager/${contentId}/cast-members.json`, payload);
+    toast.success('Miembro añadido al cast');
+    newCastName.value = '';
+    newCastCharacter.value = '';
+    await fetchContent();
+  } catch { toast.error('Error al añadir al cast'); }
+  finally { addingCast.value = false; }
+};
+
+const onAvatarChange = async (event, personId) => {
+  const file = event.target.files?.[0];
+  if (!file || !personId) return;
+  try {
+    const form = new FormData();
+    form.append('avatar', file);
+    await ajax.post(`/admin/people/${personId}/avatar.json`, form);
+    toast.success('Foto en proceso (se aplicará en unos segundos)');
+    setTimeout(() => fetchContent(), 3000);
+  } catch { toast.error('Error al subir la foto'); }
+  finally { event.target.value = ''; }
 };
 
 // ── Schedule ─────────────────────────────────────────────────────────────────
@@ -1691,6 +1752,41 @@ onMounted(() => {
 }
 .cast-card:hover .cast-card__remove { opacity: 1; }
 .cast-card__remove:hover { background: rgba(239,68,68,.8); color: #fff; }
+.cast-card__avatar-btn {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: .6rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.6);
+  color: rgba(255,255,255,.85);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.cast-card:hover .cast-card__avatar-btn { opacity: 1; }
+.cast-add-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.cast-add-form__input {
+  flex: 1 1 180px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  color: #fff;
+  font-size: .8rem;
+  padding: 8px 10px;
+}
+.cast-add-form__btn {
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  color: #fff;
+  font-size: .8rem;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.cast-add-form__btn:disabled { opacity: .45; cursor: default; }
 
 /* ── Transitions ─────────────────────────────────────────────────────────── */
 .fade-enter-active, .fade-leave-active { transition: opacity .2s, transform .2s; }
