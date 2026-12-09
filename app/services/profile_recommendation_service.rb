@@ -2,8 +2,12 @@
 
 class ProfileRecommendationService
   MIN_WATCHED_SECONDS = 180
+  MIN_WATCH_PERCENTAGE = 30
   MAX_RECENT_SESSIONS = 100
+  MAX_SEED_CONTENTS = 3
   MAX_CANDIDATES = 300
+  SAME_TYPE_BONUS = 1.25
+  CROSS_TYPE_PENALTY = 0.6
 
   def initialize(profile)
     @profile = profile
@@ -17,8 +21,12 @@ class ProfileRecommendationService
     disliked_ids = @profile.disliked_contents.pluck(:id)
     hidden_ids = @profile.watch_sessions.where(hidden_from_history: true).pluck(:content_id)
     unfinished_ids = @profile.continue_watchings.where(finished: false).pluck(:content_id)
-    excluded_ids = (liked_ids + disliked_ids + hidden_ids + unfinished_ids + Array(exclude_ids)).uniq
+    all_excluded = liked_ids + disliked_ids + hidden_ids + unfinished_ids
+    all_excluded += negative_content_ids + Array(exclude_ids)
+    excluded_ids = all_excluded.uniq
     signals = @basis ? basis_signals(liked_ids) : normalized_signals(liked_ids)
+    signals = limit_seed_signals(signals)
+    @seed_type = seed_content_type(signals)
     return signals_fallback(excluded_ids, limit) if signals.empty?
 
     weights = recommendation_weights(signals)
@@ -85,10 +93,11 @@ class ProfileRecommendationService
 
   def recent_meaningful_sessions
     @profile.watch_sessions.visible_in_history
-            .where("duration_watched >= ? OR completed = TRUE", MIN_WATCHED_SECONDS)
+            .where("duration_watched >= ?", MIN_WATCHED_SECONDS)
             .order(started_at: :desc)
             .limit(MAX_RECENT_SESSIONS)
             .to_a
+            .select { |session| session.watch_percentage >= MIN_WATCH_PERCENTAGE }
   end
 
   def build_signals(liked_ids, sessions)
@@ -97,11 +106,35 @@ class ProfileRecommendationService
 
     sessions.each do |session|
       percentage = session.watch_percentage.to_f.clamp(0.0, 100.0) / 100.0
-      weight = session.completed? ? 3.5 : (1.0 + (percentage * 2.0))
-      signals[session.content_id] = [signals[session.content_id], weight].max
+      weight = 1.0 + (percentage * 2.0) + (session.completed? ? 0.5 : 0.0)
+      signals[session.content_id.to_s] = [signals[session.content_id.to_s], weight].max
     end
 
     signals
+  end
+
+  # Solo las semillas más fuertes definen la fila: evita que 100 sesiones
+  # dispares mezclen géneros sin relación con el título mostrado.
+  def limit_seed_signals(signals)
+    signals.sort_by { |_id, weight| -weight }.first(MAX_SEED_CONTENTS).to_h
+  end
+
+  def seed_content_type(signals)
+    return nil if signals.empty?
+
+    Content.where(id: signals.keys).group(:content_type).count.max_by(&:last)&.first
+  end
+
+  def negative_content_ids
+    event_ids = if @profile.respond_to?(:profile_events)
+                  @profile.profile_events
+                          .where(event_type: %w[dislike hide abandon])
+                          .pluck(:content_id).compact
+                else
+                  []
+                end
+    taste_negatives = (@taste["negative"] || {}).select { |_id, weight| weight.to_f >= 1.0 }.keys
+    (event_ids + taste_negatives).map(&:to_s).uniq
   end
 
   def build_category_weights(signals)
@@ -134,8 +167,8 @@ class ProfileRecommendationService
       }
     else
       weights = {
-        categories: taste_weights("categories"),
-        people: taste_weights("people"),
+        categories: taste_weights("categories").transform_keys(&:to_i),
+        people: taste_weights("people").transform_keys(&:to_i),
         decades: taste_weights("decades"),
         types: taste_weights("content_types")
       }
@@ -222,7 +255,7 @@ class ProfileRecommendationService
     people_by_content = CastMember.where(content_id: ids).pluck(:content_id, :person_id).group_by(&:first)
     metadata = Content.where(id: ids).pluck(:id, :year, :content_type).index_by(&:first)
 
-    scored = candidates.map do |content|
+    scored = candidates.filter_map do |content|
       categories = (categories_by_content[content.id] || []).map(&:last)
       people = (people_by_content[content.id] || []).map(&:last)
       year, content_type = metadata[content.id]&.values_at(1, 2)
@@ -234,13 +267,27 @@ class ProfileRecommendationService
         types: type_weights
       }
       affinity = affinity_for(categories, people, year, content_type, weights)
+      affinity = adjusted_affinity(affinity, content_type)
+      next if affinity <= 0
+
+      # La popularidad solo desempata; la afinidad manda.
       views = [content.content_analytic&.total_views.to_i, 1].max
       freshness = [30.0 - ((Time.current - content.created_at) / 1.day), 0].max
-      score = affinity + (Math.log(views) * 0.4) + (freshness * 0.03) + (rand * 0.2)
+      score = (affinity * 3.0) + (Math.log(views) * 0.1) + (freshness * 0.01) + (rand * 0.05)
       [content, score, categories]
     end
 
     scored.sort_by { |(_, score, _)| -score }
+  end
+
+  # Penalizar (no prohibir) el cruce de formato: serie -> película y viceversa.
+  def adjusted_affinity(affinity, content_type)
+    multiplier = if @seed_type.blank? || content_type == @seed_type
+                   SAME_TYPE_BONUS
+                 else
+                   CROSS_TYPE_PENALTY
+                 end
+    affinity * multiplier
   end
 
   def affinity_for(categories, people, year, content_type, weights)

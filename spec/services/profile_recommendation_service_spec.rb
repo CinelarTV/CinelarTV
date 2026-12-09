@@ -127,6 +127,48 @@ RSpec.describe ProfileRecommendationService do
     expect(result[:items].map(&:id)).not_to include(candidate.id)
   end
 
+  it "ignores completed sessions with very little actual viewing" do
+    barely_watched = create(:content, title: "Barely watched", content_type: "TVSHOW")
+    ContentCategory.create!(content: barely_watched, category: category)
+    create(:watch_session, profile: profile, content: barely_watched,
+                           duration_watched: 200, total_duration: 1000, completed: true)
+
+    result = described_class.new(profile).call(limit: 10, basis: :watch)
+
+    expect(result[:items]).to be_empty
+    expect(result[:title]).to be_nil
+  end
+
+  it "penalizes recommendations of a different content type" do
+    series_seed = create(:content, title: "Liked series", content_type: "TVSHOW")
+    series_candidate = create(:content, title: "Other series", content_type: "TVSHOW")
+    movie_candidate = create(:content, title: "Popular movie", content_type: "MOVIE")
+    [series_seed, series_candidate, movie_candidate].each do |content|
+      ContentCategory.create!(content: content, category: category)
+    end
+    create(:like, profile: profile, content: series_seed)
+
+    result = described_class.new(profile).call(limit: 10, basis: :like)
+
+    expect(result[:items].map(&:id)).to include(series_candidate.id)
+    expect(result[:items].first.id).to eq(series_candidate.id)
+  end
+
+  it "excludes disliked content from watch-based rows" do
+    watched = create(:content, title: "Watched drama")
+    candidate = create(:content, title: "Drama candidate")
+    disliked = create(:content, title: "Disliked drama")
+    [watched, candidate, disliked].each do |content|
+      ContentCategory.create!(content: content, category: category)
+    end
+    create(:watch_session, profile: profile, content: watched, duration_watched: 900, total_duration: 1800)
+    create(:dislike, profile: profile, content: disliked)
+
+    result = described_class.new(profile).call(limit: 10, basis: :watch)
+
+    expect(result[:items].map(&:id)).not_to include(disliked.id)
+  end
+
   it "restricts recommendations to the requested content type" do
     liked_series = create(:content, title: "Liked series", content_type: "TVSHOW")
     movie_candidate = create(:content, title: "Movie candidate", content_type: "MOVIE")

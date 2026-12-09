@@ -3,7 +3,7 @@
 class ProfileEvent < ApplicationRecord
   EVENT_TYPES = %w[
     impression play_start pause resume seek rate_change complete abandon rewatch
-    trailer_play search search_click content_click like dislike hide content_view progress
+    trailer_play search search_click content_click like unlike dislike hide content_view progress
   ].freeze
 
   belongs_to :profile

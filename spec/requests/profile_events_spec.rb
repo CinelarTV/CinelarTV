@@ -43,6 +43,33 @@ RSpec.describe "Profile event telemetry", type: :request do
     )
   end
 
+  it "normalizes mobile telemetry event names and whitelisted properties" do
+    allow(IngestProfileEventsJob).to receive(:perform_async)
+    now = Time.current.iso8601
+
+    post "/events/batch.json", params: {
+      events: [
+        { event_type: "play_start", client_event_id: "evt-play", content_id: content.id,
+          occurred_at: now, properties: { source: "native", device_type: "mobile", position: 12 } },
+        { event_type: "content_click", client_event_id: "evt-click", content_id: content.id, occurred_at: now },
+        { event_type: "unlike", client_event_id: "evt-unlike", content_id: content.id, occurred_at: now }
+      ]
+    }, as: :json
+
+    expect(response).to have_http_status(:accepted)
+    expect(IngestProfileEventsJob).to have_received(:perform_async).with(
+      profile.id,
+      array_including(
+        hash_including(
+          "event_type" => "play_start",
+          "properties" => hash_including("source" => "native", "position" => 12.0)
+        ),
+        hash_including("event_type" => "content_click"),
+        hash_including("event_type" => "unlike")
+      )
+    )
+  end
+
   it "drops events referencing content outside the catalog" do
     allow(IngestProfileEventsJob).to receive(:perform_async)
 

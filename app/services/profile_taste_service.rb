@@ -39,6 +39,11 @@ class ProfileTasteService
     @liked_ids = @profile.liked_contents.pluck(:id)
     @disliked_ids = @profile.disliked_contents.pluck(:id)
     @hidden_ids = @profile.watch_sessions.where(hidden_from_history: true).pluck(:content_id).uniq
+    @unliked_ids = if @profile.respond_to?(:profile_events)
+                     @profile.profile_events.where(event_type: "unlike").pluck(:content_id).compact.map(&:to_s)
+                   else
+                     []
+                   end
 
     collect_explicit_feedback
     collect_watch_sessions
@@ -71,7 +76,7 @@ class ProfileTasteService
   private
 
   def collect_explicit_feedback
-    @liked_ids.each { |id| add_positive(id, LIKE_WEIGHT) }
+    @liked_ids.reject { |id| @unliked_ids.include?(id.to_s) }.each { |id| add_positive(id, LIKE_WEIGHT) }
     @disliked_ids.each { |id| add_negative(id, DISLIKE_WEIGHT) }
     @hidden_ids.each { |id| add_negative(id, HIDE_WEIGHT) }
   end
@@ -154,6 +159,7 @@ class ProfileTasteService
 
   def add_positive(content_id, weight)
     return if content_id.blank? || weight <= 0
+    return if @unliked_ids.include?(content_id.to_s)
 
     @scores[content_id.to_s] = [@scores[content_id.to_s], weight].max
   end
@@ -209,14 +215,18 @@ class ProfileTasteService
   end
 
   def based_on(scores)
-    return "like" if @liked_ids.any?
+    return "like" if active_liked_ids.any?
     return "search" if @queries.any?
 
     scores.any? ? "watch" : "popular"
   end
 
+  def active_liked_ids
+    @liked_ids.reject { |id| @unliked_ids.include?(id.to_s) }
+  end
+
   def source_title(scores)
-    return Content.where(id: @liked_ids).order(updated_at: :desc).pick(:title) if @liked_ids.any?
+    return Content.where(id: active_liked_ids).order(updated_at: :desc).pick(:title) if active_liked_ids.any?
 
     top_id = scores.max_by(&:last)&.first
     Content.where(id: top_id).pick(:title) if top_id.present?
