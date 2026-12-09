@@ -154,6 +154,24 @@ RSpec.describe ProfileRecommendationService do
     expect(result[:items].first.id).to eq(series_candidate.id)
   end
 
+  it "drops cross-type candidates whose shared category is only a minor tag" do
+    extras = (1..4).map { |i| Category.create!(name: "Extra #{i}", description: "Extra") }
+    seed = create(:content, title: "Cuento de una noche", content_type: "TVSHOW")
+    movie = create(:content, title: "Popular animated movie", content_type: "MOVIE")
+    series = create(:content, title: "Turkish drama series", content_type: "TVSHOW")
+    ContentCategory.create!(content: seed, category: category)
+    ([category] + extras).each { |cat| ContentCategory.create!(content: movie, category: cat) }
+    ContentCategory.create!(content: series, category: category)
+    ContentCategory.create!(content: series, category: extras.first)
+    create(:watch_session, profile: profile, content: seed, duration_watched: 1800, total_duration: 1800,
+                           completed: true)
+
+    result = described_class.new(profile).call(limit: 10, basis: :watch)
+
+    expect(result[:items].map(&:id)).to include(series.id)
+    expect(result[:items].map(&:id)).not_to include(movie.id)
+  end
+
   it "excludes disliked content from watch-based rows" do
     watched = create(:content, title: "Watched drama")
     candidate = create(:content, title: "Drama candidate")

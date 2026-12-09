@@ -8,6 +8,7 @@ class ProfileRecommendationService
   MAX_CANDIDATES = 300
   SAME_TYPE_BONUS = 1.25
   CROSS_TYPE_PENALTY = 0.6
+  MIN_CROSS_TYPE_OVERLAP = 0.34
 
   def initialize(profile)
     @profile = profile
@@ -268,7 +269,7 @@ class ProfileRecommendationService
       }
       affinity = affinity_for(categories, people, year, content_type, weights)
       affinity = adjusted_affinity(affinity, content_type)
-      next if affinity <= 0
+      next if rejected_candidate?(affinity, categories, category_weights, content_type)
 
       # La popularidad solo desempata; la afinidad manda.
       views = [content.content_analytic&.total_views.to_i, 1].max
@@ -288,6 +289,20 @@ class ProfileRecommendationService
                    CROSS_TYPE_PENALTY
                  end
     affinity * multiplier
+  end
+
+  def rejected_candidate?(affinity, categories, category_weights, content_type)
+    affinity <= 0 || weak_cross_type_match?(categories, category_weights, content_type)
+  end
+
+  # En cruce de formato se exige solape real: que la categoría compartida sea
+  # parte central del candidato y no una etiqueta genérica entre muchas.
+  def weak_cross_type_match?(categories, category_weights, content_type)
+    return false if @seed_type.blank? || content_type == @seed_type
+    return true if categories.empty?
+
+    matched = categories.count { |id| category_weights[id.to_i].to_f.positive? }
+    (matched.to_f / categories.size) < MIN_CROSS_TYPE_OVERLAP
   end
 
   def affinity_for(categories, people, year, content_type, weights)
