@@ -5,22 +5,27 @@ module Admin
     before_action :set_person, only: %i[show update destroy avatar destroy_avatar sync_avatar merge]
 
     def index
-      people = Person.order(:name).includes(:image_variants)
-      people = people.search(params[:q]) if params[:q].present?
-      people = people.manual if params[:manual] == "1"
-      people = people.from_tmdb if params[:source] == "tmdb"
-      people = people.with_avatar if params[:avatar] == "with"
-      people = people.where.not(id: people.with_avatar.select(:id)) if params[:avatar] == "without"
-      page = [params[:page].to_i, 1].max
-      per_page = params[:per_page].blank? ? 25 : params[:per_page].to_i.clamp(1, 100)
+      respond_to do |format|
+        format.html { render "application/index" }
+        format.json do
+          people = Person.order(:name).includes(:image_variants)
+          people = people.search(params[:q]) if params[:q].present?
+          people = people.manual if params[:manual] == "1"
+          people = people.from_tmdb if params[:source] == "tmdb"
+          people = people.with_avatar if params[:avatar] == "with"
+          people = people.where.not(id: people.with_avatar.select(:id)) if params[:avatar] == "without"
+          page = [params[:page].to_i, 1].max
+          per_page = params[:per_page].blank? ? 25 : params[:per_page].to_i.clamp(1, 100)
 
-      total = people.count
-      people = people.offset((page - 1) * per_page).limit(per_page)
+          total = people.count
+          people = people.offset((page - 1) * per_page).limit(per_page)
 
-      render json: {
-        data: people.map(&:as_json),
-        meta: { page: page, per_page: per_page, total: total }
-      }
+          render json: {
+            data: people.map(&:as_json),
+            meta: { page: page, per_page: per_page, total: total }
+          }
+        end
+      end
     end
 
     def show

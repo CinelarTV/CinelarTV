@@ -278,7 +278,7 @@ const buildParams = () => {
 const fetchPeople = async () => {
   loading.value = true;
   try {
-    const { data } = await ajax.get('/admin/people.json', { params: buildParams() });
+    const { data } = await ajax.get('/admin/content-manager/people', { params: buildParams() });
     people.value = data.data || [];
     total.value = data.meta?.total ?? people.value.length;
     perPage.value = data.meta?.per_page ?? perPage.value;
@@ -344,7 +344,7 @@ const cleanPayload = () => ({
 const uploadAvatar = async (personId, file) => {
   const body = new FormData();
   body.append('avatar', file);
-  await ajax.post(`/admin/people/${personId}/avatar.json`, body);
+  await ajax.post(`/admin/content-manager/people/${personId}/avatar`, body);
 };
 
 const savePerson = async () => {
@@ -353,11 +353,11 @@ const savePerson = async () => {
   try {
     let savedId = form.value.id;
     if (isNew.value) {
-      const { data } = await ajax.post('/admin/people.json', { person: cleanPayload() });
+      const { data } = await ajax.post('/admin/content-manager/people', { person: cleanPayload() });
       savedId = data.data.id;
       toast.success('Persona creada');
     } else {
-      await ajax.put(`/admin/people/${form.value.id}.json`, { person: cleanPayload() });
+      await ajax.put(`/admin/content-manager/people/${form.value.id}`, { person: cleanPayload() });
       toast.success('Persona actualizada');
     }
 
@@ -399,7 +399,7 @@ const onFormAvatarChange = async (event) => {
 const removeAvatar = async () => {
   if (!confirm('¿Quitar la foto de esta persona?')) return;
   try {
-    await ajax.delete(`/admin/people/${form.value.id}/avatar.json`);
+    await ajax.delete(`/admin/content-manager/people/${form.value.id}/avatar`);
     toast.success('Foto eliminada');
     editing.value = false;
     await fetchPeople();
@@ -412,7 +412,7 @@ const removeAvatar = async () => {
 const syncAvatar = async () => {
   syncingAvatar.value = true;
   try {
-    await ajax.post(`/admin/people/${form.value.id}/sync-avatar.json`);
+    await ajax.post(`/admin/content-manager/people/${form.value.id}/sync-avatar`);
     toast.success('Descarga de foto en proceso');
     setTimeout(fetchPeople, 3000);
   } catch (error) {
@@ -426,7 +426,7 @@ const syncAvatar = async () => {
 const deletePerson = async () => {
   if (!confirm(`¿Eliminar a "${form.value.name}"? Se quitará también de los repartos en los que aparezca.`)) return;
   try {
-    await ajax.delete(`/admin/people/${form.value.id}.json`);
+    await ajax.delete(`/admin/content-manager/people/${form.value.id}`);
     toast.success('Persona eliminada');
     editing.value = false;
     await fetchPeople();
@@ -446,7 +446,7 @@ const searchMergeTargets = () => {
       return;
     }
     try {
-      const { data } = await ajax.get('/admin/people.json', { params: { q, per_page: 10 } });
+      const { data } = await ajax.get('/admin/content-manager/people', { params: { q, per_page: 10 } });
       mergeResults.value = (data.data || []).filter((p) => p.id !== form.value.id);
     } catch (error) {
       console.error('Failed to search merge targets:', error);
@@ -460,7 +460,7 @@ const mergePerson = async () => {
   if (!confirm(`¿Fusionar "${form.value.name}" en "${target?.name}"? Esta persona se eliminará y su reparto pasará a la persona destino.`)) return;
   merging.value = true;
   try {
-    await ajax.post(`/admin/people/${form.value.id}/merge.json`, { target_id: mergeTargetId.value });
+    await ajax.post(`/admin/content-manager/people/${form.value.id}/merge`, { target_id: mergeTargetId.value });
     toast.success('Personas fusionadas');
     editing.value = false;
     await fetchPeople();

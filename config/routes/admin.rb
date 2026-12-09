@@ -38,7 +38,19 @@ namespace :admin do
   get "/content-manager/all", to: "contents#index"
   get "/content-manager/media-integrity", to: "dashboard#index" # Redirigir al dashboard#index para que Vue maneje la ruta
   get "/content-manager/categories", to: "dashboard#index" # Redirigir al dashboard#index para que Vue maneje la ruta
-  get "/content-manager/people", to: "dashboard#index" # Debe ir antes de /content-manager/:id
+  # People: una sola URL para la página (HTML) y la API (JSON); el formato se
+  # negocia en el controlador con respond_to. Debe ir antes de /content-manager/:id
+  # para que "people" no se capture como id de contenido.
+  get "/content-manager/people", to: "people#index"
+  post "/content-manager/people", to: "people#create"
+  get "/content-manager/people/:id", to: "people#show"
+  put "/content-manager/people/:id", to: "people#update"
+  patch "/content-manager/people/:id", to: "people#update"
+  delete "/content-manager/people/:id", to: "people#destroy"
+  post "/content-manager/people/:id/avatar", to: "people#avatar"
+  delete "/content-manager/people/:id/avatar", to: "people#destroy_avatar"
+  post "/content-manager/people/:id/sync-avatar", to: "people#sync_avatar"
+  post "/content-manager/people/:id/merge", to: "people#merge"
   get "/content-manager/:id", to: "contents#show"
   get "/content-manager/:id/analytics", to: "contents#analytics"
   put "/content-manager/:id", to: "contents#update"
@@ -55,17 +67,6 @@ namespace :admin do
   delete "/content-manager/:id/cast-members/:cast_member_id", to: "contents#remove_cast_member"
   post "/content-manager/:id/cast-members", to: "contents#add_cast_member"
 
-  # People (actores / reparto) management
-  get "/people", to: "people#index"
-  post "/people", to: "people#create"
-  get "/people/:id", to: "people#show"
-  put "/people/:id", to: "people#update"
-  patch "/people/:id", to: "people#update"
-  delete "/people/:id", to: "people#destroy"
-  post "/people/:id/avatar", to: "people#avatar"
-  delete "/people/:id/avatar", to: "people#destroy_avatar"
-  post "/people/:id/sync-avatar", to: "people#sync_avatar"
-  post "/people/:id/merge", to: "people#merge"
   post "/content-manager/:id/seasons", to: "contents#create_season"
   put "/content-manager/:id/seasons/:season_id", to: "contents#update_season"
   delete "/content-manager/:id/seasons/:season_id", to: "contents#delete_season"

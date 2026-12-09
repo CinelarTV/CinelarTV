@@ -11,9 +11,19 @@ RSpec.describe "Admin people management", type: :request do
     sign_in admin_user
   end
 
+  it "serves the SPA shell on a direct HTML visit (no .json suffix)" do
+    profile = admin_user.profiles.first || create(:profile, user: admin_user)
+    post "/session/select-profile", params: { profile_id: profile.id }
+
+    get "/admin/content-manager/people", headers: { "Accept" => "text/html" }
+
+    expect(response).to have_http_status(:success)
+    expect(response.content_type).to include("text/html")
+  end
+
   it "creates a manual person without tmdb id" do
     expect do
-      post "/admin/people.json", params: {
+      post "/admin/content-manager/people", params: {
         person: { name: "Manual Actor", known_for_department: "Acting", biography: "Bio", place_of_birth: "Madrid" }
       }, as: :json
     end.to change(Person, :count).by(1)
@@ -29,7 +39,7 @@ RSpec.describe "Admin people management", type: :request do
     Person.create!(name: "Ada Lovelace")
     Person.create!(name: "Grace Hopper")
 
-    get "/admin/people.json", params: { q: "ada" }, as: :json
+    get "/admin/content-manager/people", params: { q: "ada" }, as: :json
 
     expect(response).to have_http_status(:success)
     names = JSON.parse(response.body)["data"].map { |p| p["name"] }
@@ -39,7 +49,7 @@ RSpec.describe "Admin people management", type: :request do
   it "updates a person" do
     person = Person.create!(name: "Old Name")
 
-    put "/admin/people/#{person.id}.json", params: { person: { name: "New Name", biography: "Updated" } }, as: :json
+    put "/admin/content-manager/people/#{person.id}", params: { person: { name: "New Name", biography: "Updated" } }, as: :json
 
     expect(response).to have_http_status(:success)
     expect(person.reload.name).to eq("New Name")
@@ -86,7 +96,7 @@ RSpec.describe "Admin people management", type: :request do
     CastMember.create!(content: content, person: target, character_name: "Lead")
     CastMember.create!(content: other_content, person: source, character_name: "Support")
 
-    post "/admin/people/#{source.id}/merge.json", params: { target_id: target.id }, as: :json
+    post "/admin/content-manager/people/#{source.id}/merge", params: { target_id: target.id }, as: :json
 
     expect(response).to have_http_status(:success)
     expect(Person.exists?(source.id)).to be(false)
@@ -100,7 +110,7 @@ RSpec.describe "Admin people management", type: :request do
     allow(TmdbAvatarFetcher).to receive(:new).with(person).and_return(fetcher)
     allow(fetcher).to receive(:call).with(force: true).and_return(true)
 
-    post "/admin/people/#{person.id}/sync-avatar.json", as: :json
+    post "/admin/content-manager/people/#{person.id}/sync-avatar", as: :json
 
     expect(response).to have_http_status(:accepted)
     expect(fetcher).to have_received(:call).with(force: true)
@@ -110,7 +120,7 @@ RSpec.describe "Admin people management", type: :request do
     with_photo = Person.create!(name: "With Photo", profile_path: "/a.jpg")
     without_photo = Person.create!(name: "Without Photo")
 
-    get "/admin/people.json", params: { avatar: "without" }, as: :json
+    get "/admin/content-manager/people", params: { avatar: "without" }, as: :json
 
     names = JSON.parse(response.body)["data"].map { |p| p["name"] }
     expect(names).to include(without_photo.name)

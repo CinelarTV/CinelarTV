@@ -1111,7 +1111,7 @@ const addManualCast = async () => {
   addingCast.value = true;
   try {
     // Reutiliza la persona si ya existe con ese nombre exacto; si no, el backend la crea manual.
-    const { data } = await ajax.get('/admin/people.json', { params: { q: name } });
+    const { data } = await ajax.get('/admin/content-manager/people', { params: { q: name } });
     const existing = (data.data || []).find((p) => p.name?.toLowerCase() === name.toLowerCase());
     const payload = existing
       ? { person_id: existing.id, character_name: newCastCharacter.value.trim() || undefined }
@@ -1131,7 +1131,7 @@ const onAvatarChange = async (event, personId) => {
   try {
     const form = new FormData();
     form.append('avatar', file);
-    await ajax.post(`/admin/people/${personId}/avatar.json`, form);
+    await ajax.post(`/admin/content-manager/people/${personId}/avatar`, form);
     toast.success('Foto en proceso (se aplicará en unos segundos)');
     setTimeout(() => fetchContent(), 3000);
   } catch { toast.error('Error al subir la foto'); }
