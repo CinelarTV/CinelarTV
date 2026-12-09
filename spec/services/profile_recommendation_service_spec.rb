@@ -187,6 +187,46 @@ RSpec.describe ProfileRecommendationService do
     expect(result[:items].map(&:id)).not_to include(disliked.id)
   end
 
+  it "weights top-billed cast above secondary cast" do
+    top_actor = Person.create!(name: "Top Actor")
+    secondary_actor = Person.create!(name: "Secondary Actor")
+    seed = create(:content, title: "Seed drama")
+    top_candidate = create(:content, title: "Top actor drama")
+    secondary_candidate = create(:content, title: "Secondary actor drama")
+    [seed, top_candidate, secondary_candidate].each do |content|
+      ContentCategory.create!(content: content, category: category)
+    end
+    CastMember.create!(content: seed, person: top_actor, order: 0)
+    CastMember.create!(content: seed, person: secondary_actor, order: 10)
+    CastMember.create!(content: top_candidate, person: top_actor, order: 0)
+    CastMember.create!(content: secondary_candidate, person: secondary_actor, order: 10)
+    create(:like, profile: profile, content: seed)
+
+    result = described_class.new(profile).call(limit: 10, basis: :like)
+
+    ids = result[:items].map(&:id)
+    expect(ids).to include(top_candidate.id, secondary_candidate.id)
+    expect(ids.index(top_candidate.id)).to be < ids.index(secondary_candidate.id)
+  end
+
+  it "ranks content sharing the seed's categories first in similar items" do
+    seed = create(:content, title: "Seed title", content_type: "MOVIE")
+    same_category = create(:content, title: "Same drama", content_type: "MOVIE")
+    other_category = Category.create!(name: "ComedyOnly", description: "Comedy")
+    [seed, same_category].each { |c| ContentCategory.create!(content: c, category: category) }
+    12.times do |i|
+      other = create(:content, title: "Other drama #{i}", content_type: "MOVIE")
+      ContentCategory.create!(content: other, category: category)
+    end
+    different = create(:content, title: "Different comedy", content_type: "MOVIE")
+    ContentCategory.create!(content: different, category: other_category)
+
+    similar = seed.similar_items(n_results: 10)
+
+    expect(similar.map(&:id)).to include(same_category.id)
+    expect(similar.map(&:id)).not_to include(different.id)
+  end
+
   it "restricts recommendations to the requested content type" do
     liked_series = create(:content, title: "Liked series", content_type: "TVSHOW")
     movie_candidate = create(:content, title: "Movie candidate", content_type: "MOVIE")

@@ -9,6 +9,8 @@ class ProfileRecommendationService
   SAME_TYPE_BONUS = 1.25
   CROSS_TYPE_PENALTY = 0.6
   MIN_CROSS_TYPE_OVERLAP = 0.34
+  TOP_BILLING_MAX_ORDER = 4
+  MAX_PEOPLE_AFFINITY = 8.0
 
   def initialize(profile)
     @profile = profile
@@ -178,10 +180,17 @@ class ProfileRecommendationService
     end
   end
 
+  # El reparto principal pesa más que el resto: evita que un elenco grande
+  # diluya la señal o que un actor secundario domine la fila.
+  def billing_factor(order)
+    order.present? && order.to_i <= TOP_BILLING_MAX_ORDER ? 0.6 : 0.21
+  end
+
   def build_person_weights(signals)
     weights = Hash.new(0.0)
-    CastMember.where(content_id: signals.keys).pluck(:content_id, :person_id).each do |content_id, person_id|
-      weights[person_id.to_s] += signals[content_id.to_s].to_f * 0.6
+    cast_rows = CastMember.where(content_id: signals.keys).pluck(:content_id, :person_id, :order)
+    cast_rows.each do |content_id, person_id, order|
+      weights[person_id.to_s] += signals[content_id.to_s].to_f * billing_factor(order)
     end
     weights
   end
@@ -307,7 +316,10 @@ class ProfileRecommendationService
 
   def affinity_for(categories, people, year, content_type, weights)
     affinity = categories.sum { |id| weights[:categories][id].to_f }
-    affinity += people.sum { |id| weights[:people][id].to_f } * 0.6
+    # El cast suma, pero con tope: géneros siguen mandando y un elenco grande
+    # no puede tapar la falta de afinidad temática.
+    matched_people = people.sum { |id| weights[:people][id].to_f }
+    affinity += [matched_people, MAX_PEOPLE_AFFINITY].min * 0.6
 
     if year.present?
       decade = (year.to_i / 10) * 10

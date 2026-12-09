@@ -664,8 +664,9 @@
                 Cast
               </h2>
               <button
-                v-if="content.tmdb_id && SiteSettings.enable_metadata_recommendation"
+                v-if="content.tmdb_id"
                 class="edit-card__sync-btn"
+                title="Importa el reparto principal desde TMDB (respeta los cambios manuales)"
                 :disabled="syncingCast"
                 @click="syncCastFromTmdb"
               >
@@ -678,9 +679,7 @@
               <CIcon icon="users" :size="36" class="mb-3 opacity-20" />
               <p v-if="content.tmdb_id">
                 No hay cast importado.
-                <span v-if="SiteSettings.enable_metadata_recommendation">
-                  Haz clic en "Sincronizar TMDB".
-                </span>
+                Haz clic en "Sincronizar TMDB" o añade a una persona manualmente abajo.
               </p>
               <p v-else class="text-sm">Sin TMDB ID — asigna uno para poder importar el cast.</p>
             </div>
@@ -1081,11 +1080,15 @@ const deleteTrailer = async () => {
 };
 
 const syncCastFromTmdb = async () => {
-  if (!confirm('Sincronizar cast de TMDB?')) return;
+  if (!confirm('Sincronizar cast de TMDB? (respeta el reparto editado a mano)')) return;
   syncingCast.value = true;
   try {
     const { data } = await ajax.post(`/admin/content-manager/${contentId}/sync-cast.json`);
-    toast.success(`${data.assigned_count} miembros importados`);
+    if (data.message && data.assigned_count === 0) {
+      toast.info(data.message);
+    } else {
+      toast.success(`${data.assigned_count} miembros importados`);
+    }
     await fetchContent();
   } catch { toast.error('Error al sincronizar cast'); }
   finally { syncingCast.value = false; }
@@ -1481,21 +1484,23 @@ onMounted(() => {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .04em;
+  gap: 6px;
+  padding: 8px 16px;
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .02em;
   border-radius: var(--radius-full, 9999px);
-  border: none;
-  background: rgba(var(--c-primary-rgb, 0,168,225), .15);
-  color: var(--c-primary-color, #00A8E1);
+  border: 1px solid rgba(255,255,255,.35);
+  background: #2f6fed;
+  color: #fff;
   cursor: pointer;
-  transition: background .15s;
+  transition: background .15s, transform .1s;
   white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(47,111,237,.45);
 }
-.edit-card__sync-btn:hover { background: rgba(var(--c-primary-rgb, 0,168,225), .25); }
-.edit-card__sync-btn:disabled { opacity: .5; cursor: not-allowed; }
+.edit-card__sync-btn:hover { background: #245fc9; }
+.edit-card__sync-btn:active { transform: translateY(1px); }
+.edit-card__sync-btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 
 .edit-card__action-btn {
   display: inline-flex;

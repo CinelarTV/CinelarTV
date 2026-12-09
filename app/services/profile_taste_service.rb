@@ -13,6 +13,7 @@ class ProfileTasteService
   MAX_SESSIONS = 500
 
   LIKE_WEIGHT = 4.0
+  TOP_BILLING_MAX_ORDER = 4
   DISLIKE_WEIGHT = 3.0
   HIDE_WEIGHT = 4.0
   SEARCH_CLICK_WEIGHT = 2.0
@@ -188,10 +189,16 @@ class ProfileTasteService
 
   def person_weights(scores)
     weights = Hash.new(0.0)
-    CastMember.where(content_id: scores.keys).pluck(:content_id, :person_id).each do |content_id, person_id|
-      weights[person_id.to_s] += scores[content_id.to_s].to_f * 0.6
+    cast_rows = CastMember.where(content_id: scores.keys).pluck(:content_id, :person_id, :order)
+    cast_rows.each do |content_id, person_id, order|
+      weights[person_id.to_s] += scores[content_id.to_s].to_f * billing_factor(order)
     end
     weights
+  end
+
+  # Reparto principal (top 5 por billing) pesa más que el resto del elenco.
+  def billing_factor(order)
+    order.present? && order.to_i <= TOP_BILLING_MAX_ORDER ? 0.6 : 0.21
   end
 
   def decade_weights(scores)

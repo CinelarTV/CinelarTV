@@ -38,6 +38,7 @@ namespace :admin do
   get "/content-manager/all", to: "contents#index"
   get "/content-manager/media-integrity", to: "dashboard#index" # Redirigir al dashboard#index para que Vue maneje la ruta
   get "/content-manager/categories", to: "dashboard#index" # Redirigir al dashboard#index para que Vue maneje la ruta
+  get "/content-manager/people", to: "dashboard#index" # Debe ir antes de /content-manager/:id
   get "/content-manager/:id", to: "contents#show"
   get "/content-manager/:id/analytics", to: "contents#analytics"
   put "/content-manager/:id", to: "contents#update"
@@ -65,7 +66,6 @@ namespace :admin do
   delete "/people/:id/avatar", to: "people#destroy_avatar"
   post "/people/:id/sync-avatar", to: "people#sync_avatar"
   post "/people/:id/merge", to: "people#merge"
-  get "/content-manager/people", to: "dashboard#index"
   post "/content-manager/:id/seasons", to: "contents#create_season"
   put "/content-manager/:id/seasons/:season_id", to: "contents#update_season"
   delete "/content-manager/:id/seasons/:season_id", to: "contents#delete_season"

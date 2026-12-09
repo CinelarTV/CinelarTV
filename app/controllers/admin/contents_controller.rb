@@ -406,47 +406,23 @@ module Admin
                       status: :unprocessable_entity
       end
 
-      configure_tmdb_api
-
-      tmdb_cast = if @content.content_type == "MOVIE"
-                    Tmdb::Movie.cast(@content.tmdb_id)
-                  elsif @content.content_type == "TVSHOW"
-                    Tmdb::TV.cast(@content.tmdb_id)
-                  else
-                    return render json: { error: "Unsupported content type" }, status: :unprocessable_entity
-                  end
-
-      if tmdb_cast.blank?
-        return render json: { message: "No cast found in TMDB", assigned_count: 0 }, status: :ok
+      result = TmdbMetadataSyncService.new(download_avatars: true).call(@content)
+      if result.error?
+        return render json: { error: result.error }, status: :unprocessable_entity
       end
 
-      added = 0
-      tmdb_cast.each do |person_data|
-        next if person_data.id.blank?
-
-        person = Person.find_or_initialize_by(tmdb_id: person_data.id)
-        person.name = person_data.name || "Unknown"
-        previous_profile_path = person.profile_path
-        person.profile_path = person_data.profile_path.presence || person.profile_path
-        person.known_for_department = person_data.known_for_department || "Acting"
-        person.save! if person.changed?
-        if person.profile_path.present? && person.profile_path != previous_profile_path
-          TmdbAvatarFetcher.new(person).call(force: true)
-        end
-
-        cast_member = CastMember.find_or_initialize_by(content: @content, person: person)
-        cast_member.character_name = person_data.character
-        cast_member.order = person_data.order || 999
-        cast_member.save!
-        added += 1
-      end
-
+      message = if result.skipped?
+                  "Skipped (#{result.skipped_reason})"
+                else
+                  "Cast synchronized successfully"
+                end
       render json: {
-        message: "Cast synchronized successfully",
-        assigned_count: added
+        message: message,
+        assigned_count: result.cast_added,
+        skipped_existing: result.cast_skipped_existing,
+        skipped_excluded: result.cast_skipped_excluded,
+        locked_fields: result.locked_fields
       }, status: :ok
-    rescue Tmdb::Error => e
-      render json: { error: "TMDB API error: #{e.message}" }, status: :unprocessable_entity
     rescue StandardError => e
       render json: { error: "An error occurred: #{e.message}" }, status: :unprocessable_entity
     end

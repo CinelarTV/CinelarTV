@@ -51,14 +51,15 @@ class Content < ApplicationRecord
 
   similar_by :liking_profiles
 
-  # Cast-based similarity for combined recommendations
+  # Similitud combinada: género manda, luego reparto, luego co-likes.
   SIMILARITY_SOURCES = [
-    { assoc: :liking_profiles, weight: 0.7 },
-    { assoc: :people, weight: 0.3 }
+    { assoc: :categories, weight: 0.4 },
+    { assoc: :people, weight: 0.35 },
+    { assoc: :liking_profiles, weight: 0.25 }
   ].freeze
 
   def similar_items(n_results: 10)
-    Rails.cache.fetch("similar/#{id}/#{updated_at.to_i}", expires_in: 6.hours) do
+    Rails.cache.fetch("similar/v2/#{id}/#{updated_at.to_i}", expires_in: 6.hours) do
       combined_similar_items(SIMILARITY_SOURCES, n_results: n_results)
     end
   end

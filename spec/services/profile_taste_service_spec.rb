@@ -59,6 +59,21 @@ RSpec.describe ProfileTasteService do
     expect(taste["based_on"]).not_to eq("like")
   end
 
+  it "weights top-billed cast above secondary cast in the taste profile" do
+    top_actor = Person.create!(name: "Top Actor")
+    secondary_actor = Person.create!(name: "Secondary Actor")
+    watched = create(:content, title: "Watched with cast")
+    CastMember.create!(content: watched, person: top_actor, order: 0)
+    CastMember.create!(content: watched, person: secondary_actor, order: 12)
+    create(:watch_session, profile: profile, content: watched,
+                           duration_watched: 1800, total_duration: 1800, completed: true)
+
+    taste = described_class.new(profile).compute
+    people = taste["people"]
+
+    expect(people[top_actor.id.to_s]).to be > people[secondary_actor.id.to_s]
+  end
+
   it "weighs recent activity more heavily than old activity" do
     content = create(:content)
     create_event!(:rewatch, content: content, occurred_at: 2.days.ago)

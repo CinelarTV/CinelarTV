@@ -219,6 +219,12 @@ class ContentSerializer < ApplicationSerializer
 
   def similar_items
     related = object.similar_items
+    profile = @options[:current_profile]
+    if profile.present?
+      excluded_ids = profile.disliked_contents.pluck(:id).to_set
+      excluded_ids |= profile.watch_sessions.where(hidden_from_history: true).distinct.pluck(:content_id).to_set
+      related = related.reject { |item| excluded_ids.include?(item.id) }
+    end
     related_ids = related.map(&:id)
 
     all_variants = ImageVariant.where(imageable_type: "Content", imageable_id: related_ids).to_a
@@ -236,6 +242,8 @@ class ContentSerializer < ApplicationSerializer
       id: related.id,
       title: related.title,
       description: related.description,
+      content_type: related.content_type,
+      year: related.year,
       banner: related.image_url_for("backdrop"),
       cover: related.image_url_for("poster"),
       banner_resized: related.image_url_for("backdrop", variant: "medium"),
