@@ -4,7 +4,7 @@ class ProfileRecommendationService
   MIN_WATCHED_SECONDS = 180
   MIN_WATCH_PERCENTAGE = 30
   MAX_RECENT_SESSIONS = 100
-  MAX_SEED_CONTENTS = 3
+  MAX_SEED_CONTENTS = 1
   MAX_CANDIDATES = 300
   SAME_TYPE_BONUS = 1.25
   CROSS_TYPE_PENALTY = 0.6
@@ -113,8 +113,8 @@ class ProfileRecommendationService
     signals
   end
 
-  # Solo las semillas más fuertes definen la fila: evita que 100 sesiones
-  # dispares mezclen géneros sin relación con el título mostrado.
+  # Un único seed por fila: el título mostrado y las recomendaciones comparten
+  # exactamente el mismo origen, sin mezclar gustos de otras sesiones.
   def limit_seed_signals(signals)
     signals.sort_by { |_id, weight| -weight }.first(MAX_SEED_CONTENTS).to_h
   end
