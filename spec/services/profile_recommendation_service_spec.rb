@@ -62,6 +62,71 @@ RSpec.describe ProfileRecommendationService do
     expect(items.map(&:id)).not_to include(disliked.id, unavailable.id)
   end
 
+  it "builds a like-based row only from liked content when basis is like" do
+    other_category = Category.create!(name: "Comedy", description: "Funny stories")
+    liked_content = create(:content, title: "Liked drama")
+    watched_content = create(:content, title: "Watched comedy")
+    like_candidate = create(:content, title: "More drama")
+    watch_candidate = create(:content, title: "More comedy")
+    ContentCategory.create!(content: liked_content, category: category)
+    ContentCategory.create!(content: like_candidate, category: category)
+    ContentCategory.create!(content: watched_content, category: other_category)
+    ContentCategory.create!(content: watch_candidate, category: other_category)
+    create(:like, profile: profile, content: liked_content)
+    create(:watch_session, profile: profile, content: watched_content, duration_watched: 900, total_duration: 1800)
+
+    result = described_class.new(profile).call(limit: 10, basis: :like)
+
+    expect(result[:based_on]).to eq("like")
+    expect(result[:title]).to eq("Liked drama")
+    expect(result[:items].map(&:id)).to include(like_candidate.id)
+    expect(result[:items].map(&:id)).not_to include(watch_candidate.id)
+  end
+
+  it "builds a watch-based row from watch history when basis is watch" do
+    other_category = Category.create!(name: "Comedy", description: "Funny stories")
+    liked_content = create(:content, title: "Liked drama")
+    watched_content = create(:content, title: "Watched comedy")
+    like_candidate = create(:content, title: "More drama")
+    watch_candidate = create(:content, title: "More comedy")
+    ContentCategory.create!(content: liked_content, category: category)
+    ContentCategory.create!(content: like_candidate, category: category)
+    ContentCategory.create!(content: watched_content, category: other_category)
+    ContentCategory.create!(content: watch_candidate, category: other_category)
+    create(:like, profile: profile, content: liked_content)
+    create(:watch_session, profile: profile, content: watched_content, duration_watched: 900, total_duration: 1800)
+
+    result = described_class.new(profile).call(limit: 10, basis: :watch)
+
+    expect(result[:based_on]).to eq("watch")
+    expect(result[:title]).to eq("Watched comedy")
+    expect(result[:items].map(&:id)).to include(watch_candidate.id)
+    expect(result[:items].map(&:id)).not_to include(like_candidate.id)
+  end
+
+  it "returns an empty row without falling back to popular content when the basis has no signals" do
+    watched_content = create(:content, title: "Watched drama")
+    ContentCategory.create!(content: watched_content, category: category)
+    create(:watch_session, profile: profile, content: watched_content, duration_watched: 900, total_duration: 1800)
+
+    result = described_class.new(profile).call(limit: 10, basis: :like)
+
+    expect(result[:based_on]).to eq("like")
+    expect(result[:items]).to be_empty
+  end
+
+  it "excludes ids provided by the caller" do
+    liked_content = create(:content, title: "Favorite drama")
+    candidate = create(:content, title: "Another drama")
+    ContentCategory.create!(content: liked_content, category: category)
+    ContentCategory.create!(content: candidate, category: category)
+    create(:like, profile: profile, content: liked_content)
+
+    result = described_class.new(profile).call(limit: 10, basis: :like, exclude_ids: [candidate.id])
+
+    expect(result[:items].map(&:id)).not_to include(candidate.id)
+  end
+
   it "restricts recommendations to the requested content type" do
     liked_series = create(:content, title: "Liked series", content_type: "TVSHOW")
     movie_candidate = create(:content, title: "Movie candidate", content_type: "MOVIE")

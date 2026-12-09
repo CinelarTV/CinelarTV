@@ -9,42 +9,32 @@ class ProfileRecommendationService
     @profile = profile
   end
 
-  def call(limit: 10, content_type: nil)
+  def call(limit: 10, content_type: nil, basis: nil, exclude_ids: [])
     @content_type = content_type
-    @taste = taste_data
+    @basis = basis&.to_sym
+    @taste = @basis ? {} : taste_data
     liked_ids = @profile.liked_contents.pluck(:id)
     disliked_ids = @profile.disliked_contents.pluck(:id)
     hidden_ids = @profile.watch_sessions.where(hidden_from_history: true).pluck(:content_id)
-    signals = normalized_signals(liked_ids)
     unfinished_ids = @profile.continue_watchings.where(finished: false).pluck(:content_id)
-    excluded_ids = (liked_ids + disliked_ids + hidden_ids + unfinished_ids).uniq
+    excluded_ids = (liked_ids + disliked_ids + hidden_ids + unfinished_ids + Array(exclude_ids)).uniq
+    signals = @basis ? basis_signals(liked_ids) : normalized_signals(liked_ids)
+    return signals_fallback(excluded_ids, limit) if signals.empty?
 
-    if signals.empty?
-      return {
-        items: popular_fallback(excluded_ids, limit),
-        based_on: "popular",
-        title: nil
-      }
-    end
-
-    category_weights = taste_weights("categories")
-    category_weights = build_category_weights(signals) if category_weights.empty?
-    return popular_result(excluded_ids + signals.keys, limit) if category_weights.empty?
-
-    person_weights = taste_weights("people")
-    decade_weights = taste_weights("decades")
-    type_weights = taste_weights("content_types")
+    weights = recommendation_weights(signals)
+    category_weights = weights[:categories]
+    return no_candidates_result(excluded_ids + signals.keys, limit) if category_weights.empty?
 
     candidates = category_candidates(category_weights.keys, excluded_ids + signals.keys)
-    candidates += person_candidates(person_weights.keys, excluded_ids + signals.keys)
+    candidates += person_candidates(weights[:people].keys, excluded_ids + signals.keys)
     candidates = candidates.uniq(&:id)
-    return popular_result(excluded_ids + signals.keys, limit) if candidates.empty?
+    return no_candidates_result(excluded_ids + signals.keys, limit) if candidates.empty?
 
-    ranked = rank_candidates(candidates, category_weights, person_weights, decade_weights, type_weights)
+    ranked = rank_candidates(candidates, weights[:categories], weights[:people], weights[:decades], weights[:types])
     {
       items: diversify(ranked, category_weights, limit),
-      based_on: based_on(liked_ids),
-      title: source_title(liked_ids, signals)
+      based_on: @basis ? @basis.to_s : based_on(liked_ids),
+      title: @basis ? basis_title(liked_ids, signals) : source_title(liked_ids, signals)
     }
   end
 
@@ -79,6 +69,20 @@ class ProfileRecommendationService
     }
   end
 
+  def empty_result
+    { items: [], based_on: @basis.to_s, title: nil }
+  end
+
+  def signals_fallback(excluded_ids, limit)
+    return empty_result if @basis
+
+    { items: popular_fallback(excluded_ids, limit), based_on: "popular", title: nil }
+  end
+
+  def no_candidates_result(excluded_ids, limit)
+    @basis ? empty_result : popular_result(excluded_ids, limit)
+  end
+
   def recent_meaningful_sessions
     @profile.watch_sessions.visible_in_history
             .where("duration_watched >= ? OR completed = TRUE", MIN_WATCHED_SECONDS)
@@ -106,6 +110,75 @@ class ProfileRecommendationService
       category_weights[category_id] += signals[content_id]
     end
     category_weights
+  end
+
+  # Señales acotadas a un origen concreto (like/watch) para generar filas separadas.
+  def basis_signals(liked_ids)
+    case @basis
+    when :like
+      liked_ids.each_with_object({}) { |id, result| result[id.to_s] = 4.0 }
+    when :watch
+      build_signals([], recent_meaningful_sessions)
+    else
+      normalized_signals(liked_ids)
+    end
+  end
+
+  def recommendation_weights(signals)
+    if @basis
+      {
+        categories: build_category_weights(signals),
+        people: build_person_weights(signals),
+        decades: build_decade_weights(signals),
+        types: build_type_weights(signals)
+      }
+    else
+      weights = {
+        categories: taste_weights("categories"),
+        people: taste_weights("people"),
+        decades: taste_weights("decades"),
+        types: taste_weights("content_types")
+      }
+      weights[:categories] = build_category_weights(signals) if weights[:categories].empty?
+      weights
+    end
+  end
+
+  def build_person_weights(signals)
+    weights = Hash.new(0.0)
+    CastMember.where(content_id: signals.keys).pluck(:content_id, :person_id).each do |content_id, person_id|
+      weights[person_id.to_s] += signals[content_id.to_s].to_f * 0.6
+    end
+    weights
+  end
+
+  def build_decade_weights(signals)
+    weights = Hash.new(0.0)
+    Content.where(id: signals.keys).pluck(:id, :year).each do |content_id, year|
+      next unless year.present?
+
+      weights[((year.to_i / 10) * 10).to_s] += signals[content_id.to_s].to_f
+    end
+    weights
+  end
+
+  def build_type_weights(signals)
+    weights = Hash.new(0.0)
+    Content.where(id: signals.keys).pluck(:id, :content_type).each do |content_id, content_type|
+      next if content_type.blank?
+
+      weights[content_type.to_s] += signals[content_id.to_s].to_f
+    end
+    weights
+  end
+
+  def basis_title(liked_ids, signals)
+    if @basis == :like
+      Content.where(id: liked_ids).order(updated_at: :desc).pick(:title)
+    else
+      content_id = signals.max_by(&:last)&.first
+      Content.where(id: content_id).pick(:title) if content_id
+    end
   end
 
   def candidate_scope

@@ -314,10 +314,12 @@ module HomeHelper
     for_type(Content.added_recently).includes(:image_variants, :content_badges).limit(15).map { |c| content_to_hash(c, allowed_variants: allowed_variants) }
   end
 
-  def add_recommended_based_on_liked(_liked_ids)
+  def add_recommended_based_on_liked(_liked_ids, basis: nil, exclude_ids: [])
     recommendation = ProfileRecommendationService.new(current_profile).call(
       limit: 10,
-      content_type: current_catalog_type
+      content_type: current_catalog_type,
+      basis: basis,
+      exclude_ids: exclude_ids
     )
     items = recommendation[:items]
     return { title: nil, content: [], based_on: recommendation[:based_on] } if items.blank?
@@ -335,6 +337,19 @@ module HomeHelper
       based_on: recommendation[:based_on],
       content: items.map { |content| content_to_hash(content, allowed_variants: allowed_variants) }
     }
+  end
+
+  def recommendation_section_title(recommended)
+    return I18n.t("js.home.you_might_like") if recommended[:title].blank?
+
+    case recommended[:based_on]
+    when "like"
+      I18n.t("js.home.because_you_liked", title: recommended[:title])
+    when "watch"
+      I18n.t("js.home.because_you_watched", title: recommended[:title])
+    else
+      I18n.t("js.home.you_might_like")
+    end
   end
 
   def add_most_viewed(liked_ids)
@@ -489,16 +504,21 @@ module HomeHelper
 
     recommended_sections = CinelarTV.cache.fetch(cache_key, expires_in: 5.minutes) do
       result = []
+      shown_ids = []
 
-      recommended = add_recommended_based_on_liked(liked_ids)
-      if recommended[:content].present?
-        title = if recommended[:based_on] == "like" && recommended[:title].present?
-                  I18n.t("js.home.because_you_liked", title: recommended[:title])
-                else
-                  I18n.t("js.home.you_might_like")
-                end
-        result << { title: title, section_kind: SectionKind::RECOMMENDED_FOR_YOU, content: recommended[:content] }
-      elsif liked_ids.empty?
+      %i[like watch].each do |basis|
+        recommended = add_recommended_based_on_liked(liked_ids, basis: basis, exclude_ids: shown_ids)
+        next if recommended[:content].blank?
+
+        result << {
+          title: recommendation_section_title(recommended),
+          section_kind: SectionKind::RECOMMENDED_FOR_YOU,
+          content: recommended[:content]
+        }
+        shown_ids.concat(recommended[:content].map { |item| item[:id] })
+      end
+
+      if result.empty?
         maybe_like = add_most_viewed(liked_ids)
         if maybe_like.present?
           result << { title: I18n.t("js.home.you_might_like"), section_kind: SectionKind::YOU_MIGHT_LIKE, content: maybe_like }
