@@ -160,6 +160,14 @@ const AdminRoutes = {
                     meta: {
                         requireAdmin: true
                     }
+                },
+                {
+                    name: 'admin.content.manager.people',
+                    path: 'people',
+                    component: () => import('../views/admin/content-manager/people.vue'),
+                    meta: {
+                        requireAdmin: true
+                    }
                 }
             ]
         },

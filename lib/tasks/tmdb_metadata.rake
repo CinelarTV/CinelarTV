@@ -30,15 +30,17 @@ namespace :tmdb do
     puts "Done: #{results.size} contents (dry_run=#{dry_run})"
   end
 
-  desc "Download TMDB profile photos for people without a local avatar. LIMIT=n to cap."
+  desc "Queue TMDB profile photo downloads for people without a local avatar. LIMIT=n to cap."
   task sync_avatars: :environment do
     scope = Person.where.not(profile_path: [nil, ""])
-    scope = scope.where(id: Person.where.not(id: ImageVariant.where(imageable_type: "Person", image_type: "avatar").select(:imageable_id)))
+    scope = scope.where.not(id: ImageVariant.where(imageable_type: "Person",
+                                                   image_type: "avatar").select(:imageable_id))
     scope = scope.limit(ENV["LIMIT"].to_i) if ENV["LIMIT"].present?
 
     count = 0
     scope.find_each do |person|
-      count += 1 if TmdbAvatarFetcher.new(person).call(force: true)
+      TmdbAvatarSyncJob.perform_async(person.id)
+      count += 1
     end
     puts "Queued avatar downloads: #{count}"
   end

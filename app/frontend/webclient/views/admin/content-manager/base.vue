@@ -23,7 +23,7 @@
 <script setup>
 import { inject, getCurrentInstance } from 'vue'
 import { useHead } from 'unhead'
-import { ClapperboardIcon, TvIcon, ShapesIcon, ActivityIcon } from 'lucide-vue-next'
+import { ClapperboardIcon, TvIcon, ShapesIcon, ActivityIcon, Users } from 'lucide-vue-next'
 
 const { $t } = getCurrentInstance().appContext.config.globalProperties
 
@@ -47,6 +47,11 @@ const navItems = [
         icon: ActivityIcon,
         title: $t("js.admin.content_manager.nav.media_integrity"),
         to: '/admin/content-manager/media-integrity'
+    },
+    {
+        icon: Users,
+        title: 'Personas',
+        to: '/admin/content-manager/people'
     }
 ]
 

@@ -78,6 +78,45 @@ RSpec.describe "Admin people management", type: :request do
     expect(json.dig("cast_member", "character_name")).to eq("Villain")
   end
 
+  it "merges a duplicate person into the target, moving cast memberships" do
+    source = Person.create!(name: "Duplicate Actor", biography: "Source bio")
+    target = Person.create!(name: "Canonical Actor")
+    other_content = create(:content, title: "Second content")
+    CastMember.create!(content: content, person: source, character_name: "Lead")
+    CastMember.create!(content: content, person: target, character_name: "Lead")
+    CastMember.create!(content: other_content, person: source, character_name: "Support")
+
+    post "/admin/people/#{source.id}/merge.json", params: { target_id: target.id }, as: :json
+
+    expect(response).to have_http_status(:success)
+    expect(Person.exists?(source.id)).to be(false)
+    expect(CastMember.where(person_id: target.id).count).to eq(2)
+    expect(target.reload.biography).to eq("Source bio")
+  end
+
+  it "queues a TMDB avatar download" do
+    person = Person.create!(name: "Photo Actor", tmdb_id: 55, profile_path: "/photo.jpg")
+    fetcher = instance_double(TmdbAvatarFetcher)
+    allow(TmdbAvatarFetcher).to receive(:new).with(person).and_return(fetcher)
+    allow(fetcher).to receive(:call).with(force: true).and_return(true)
+
+    post "/admin/people/#{person.id}/sync-avatar.json", as: :json
+
+    expect(response).to have_http_status(:accepted)
+    expect(fetcher).to have_received(:call).with(force: true)
+  end
+
+  it "filters people without avatar" do
+    with_photo = Person.create!(name: "With Photo", profile_path: "/a.jpg")
+    without_photo = Person.create!(name: "Without Photo")
+
+    get "/admin/people.json", params: { avatar: "without" }, as: :json
+
+    names = JSON.parse(response.body)["data"].map { |p| p["name"] }
+    expect(names).to include(without_photo.name)
+    expect(names).not_to include(with_photo.name)
+  end
+
   it "records an exclusion when removing a TMDB cast member" do
     person = Person.create!(name: "Tmdb Actor", tmdb_id: 777)
     cast_member = CastMember.create!(content: content, person: person, character_name: "X")
