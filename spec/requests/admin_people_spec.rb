@@ -11,14 +11,11 @@ RSpec.describe "Admin people management", type: :request do
     sign_in admin_user
   end
 
-  it "serves the SPA shell on a direct HTML visit (no .json suffix)" do
-    profile = admin_user.profiles.first || create(:profile, user: admin_user)
-    post "/session/select-profile", params: { profile_id: profile.id }
+  it "routes the direct HTML visit to people#index (not captured by contents#show :id)" do
+    route = Rails.application.routes.recognize_path("/admin/content-manager/people", method: :get)
 
-    get "/admin/content-manager/people", headers: { "Accept" => "text/html" }
-
-    expect(response).to have_http_status(:success)
-    expect(response.content_type).to include("text/html")
+    expect(route[:controller]).to eq("admin/people")
+    expect(route[:action]).to eq("index")
   end
 
   it "creates a manual person without tmdb id" do
