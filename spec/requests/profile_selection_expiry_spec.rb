@@ -137,5 +137,42 @@ RSpec.describe "Profile selection expiry", type: :request do
       expect(new_token.current_profile_id).to eq(profile.id)
       expect(new_token.profile_last_activity_at).to be_present
     end
+
+    it "refreshes even when the access token itself has expired" do
+      token = create_token
+      # Access token expired 1 day ago (31d old, 30d TTL) but the refresh
+      # token is still inside its 90-day sliding window.
+      token.update_columns(created_at: 31.days.ago, expires_in: 30.days.to_i)
+
+      post "/api/v1/auth/refresh", params: { refresh_token: token.refresh_token }
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["access_token"]).to be_present
+      expect(body["refresh_token"]).not_to eq(token.refresh_token)
+    end
+
+    it "rejects a refresh token older than the 90-day window" do
+      token = create_token
+      token.update_columns(created_at: 91.days.ago, expires_in: 30.days.to_i)
+
+      post "/api/v1/auth/refresh", params: { refresh_token: token.refresh_token }
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns the successor pair on an immediate retry with the rotated token" do
+      token = create_token
+
+      post "/api/v1/auth/refresh", params: { refresh_token: token.refresh_token }
+      expect(response).to have_http_status(:ok)
+      first_body = JSON.parse(response.body)
+
+      # Lost-response retry: same (now revoked) refresh token within grace.
+      post "/api/v1/auth/refresh", params: { refresh_token: token.refresh_token }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["access_token"]).to eq(first_body["access_token"])
+    end
   end
 end

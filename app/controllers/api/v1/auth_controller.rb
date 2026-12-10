@@ -15,6 +15,17 @@
 module Api
   module V1
     class AuthController < ApplicationController
+      # Refresh-token lifetime (sliding): each rotation mints a fresh
+      # token and renews this window. Doorkeeper 5.8 has no
+      # refresh_token_expires_in, so it is enforced in #refresh below.
+      # The refresh token must outlive the access token (30 days);
+      # gating refresh on access-token expiry forced a full re-login
+      # on the first authenticated endpoint after expiry (e.g. watch).
+      REFRESH_TOKEN_TTL = 90.days
+      # Seconds during which a just-rotated refresh token may be presented
+      # again (lost-response retry) and receive the successor pair.
+      REFRESH_REUSE_GRACE = 60.seconds
+
       skip_before_action :verify_authenticity_token
       before_action :authenticate_api_token!, only: %i[me logout profile_status select_profile deassign_profile]
 
@@ -91,7 +102,26 @@ module Api
           # Find the refresh token (the refresh token is a column on the access tokens table)
           token = Doorkeeper::AccessToken.find_by(refresh_token: refresh_token_param)
 
-          if token && !token.revoked? && !token.expired?
+          # Lost-response retry: a previous rotation already revoked this
+          # token and its successor recorded it as previous_refresh_token.
+          # Within the grace window, hand back that same successor pair
+          # instead of failing with invalid_refresh_token (which made
+          # TV clients drop the session over a single network blip).
+          if token&.revoked? && token.revoked_at.present? && token.revoked_at > REFRESH_REUSE_GRACE.ago
+            successor = Doorkeeper::AccessToken
+                          .where(previous_refresh_token: refresh_token_param, revoked_at: nil)
+                          .order(created_at: :desc)
+                          .first
+            if successor && refresh_token_valid?(successor)
+              render json: token_pair_json(successor), status: :ok
+              return
+            end
+          end
+
+          # NOTE: do not gate on token.expired? — that is the ACCESS token
+          # lifetime (30 days). The refresh token stays valid for
+          # REFRESH_TOKEN_TTL from creation regardless of access expiry.
+          if token && !token.revoked? && refresh_token_valid?(token)
             # Resolve resource owner (user) from token
             owner = User.find_by(id: token.resource_owner_id)
             unless owner
@@ -100,7 +130,7 @@ module Api
             end
 
             # Create new tokens
-            new_token = create_oauth_token(owner)
+            new_token = create_oauth_token(owner, previous_refresh_token: refresh_token_param)
 
             if new_token
               # Copy current_profile_id + activity from old token so client keeps selected profile after refresh
@@ -118,13 +148,7 @@ module Api
               # Revoke old token
               token.revoke
 
-              render json: {
-                access_token: new_token.token,
-                refresh_token: new_token.refresh_token,
-                token_type: "Bearer",
-                expires_in: new_token.expires_in,
-                created_at: new_token.created_at
-              }, status: :ok
+              render json: token_pair_json(new_token), status: :ok
             else
               render json: {
                 error: "token_creation_failed",
@@ -308,6 +332,23 @@ module Api
 
       private
 
+      # A refresh token is valid while its row is not revoked and it was
+      # created within REFRESH_TOKEN_TTL (sliding on each rotation).
+      # Intentionally independent from the access token expiry.
+      def refresh_token_valid?(token)
+        token.created_at.present? && token.created_at > REFRESH_TOKEN_TTL.ago
+      end
+
+      def token_pair_json(token)
+        {
+          access_token: token.token,
+          refresh_token: token.refresh_token,
+          token_type: "Bearer",
+          expires_in: token.expires_in,
+          created_at: token.created_at,
+        }
+      end
+
       # Authenticate user from login params
       def authenticate_user_from_params
         login_param = params[:email] || params[:username] || params.dig(:auth, :email) || params.dig(:auth, :username)
@@ -336,14 +377,23 @@ module Api
       end
 
       # Create OAuth access token for user
-      def create_oauth_token(user)
-        # Create token directly (bypasses authorization flow)
-        Doorkeeper::AccessToken.create!(
+      def create_oauth_token(user, previous_refresh_token: nil)
+        attributes = {
           resource_owner_id: user.id,
           application: Doorkeeper::Application.first || create_default_application,
           expires_in: Doorkeeper.configuration.access_token_expires_in,
-          use_refresh_token: true
-        )
+          use_refresh_token: true,
+        }
+        # Record the rotated-out refresh token on its successor so a
+        # lost-response retry within REFRESH_REUSE_GRACE can be answered
+        # idempotently by #refresh (Doorkeeper's previous_refresh_token
+        # mechanism, applied to this custom endpoint).
+        if previous_refresh_token.present? &&
+           Doorkeeper::AccessToken.column_names.include?("previous_refresh_token")
+          attributes[:previous_refresh_token] = previous_refresh_token
+        end
+        # Create token directly (bypasses authorization flow)
+        Doorkeeper::AccessToken.create!(attributes)
       rescue => e
         Rails.logger.error "[API Auth] Failed to create token: #{e.class} - #{e.message}\n#{e.backtrace.join("\n")}"
         nil

@@ -56,6 +56,12 @@ Doorkeeper.configure do
   # Antes: default 2h (Doorkeeper default)
   access_token_expires_in 30.days
 
+  # NOTE: Doorkeeper 5.8 has no refresh_token_expires_in option. The
+  # refresh-token lifetime (90-day sliding window) is enforced in
+  # Api::V1::AuthController#refresh; do NOT gate refresh on access-token
+  # expiry or TV clients get force-logged-out on the first
+  # authenticated request after day 30 (e.g. pressing Play).
+
   # Permitir URIs de redirección en blanco (ej: para device_code)
   allow_blank_redirect_uri true
 

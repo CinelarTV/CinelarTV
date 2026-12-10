@@ -91,6 +91,8 @@ Autentica al usuario y retorna tokens OAuth2 + datos del usuario.
 
 Renueva un access_token usando el refresh_token.
 
+> **Vida del refresh token:** 90 días deslizantes desde la creación del token (cada rotación renueva la ventana), independiente de la expiración del access token (30 días). Un refresh presentado dos veces dentro de los 60 s posteriores a una rotación (reintento por respuesta perdida) devuelve el mismo par sucesor en vez de `invalid_refresh_token`.
+
 #### Request Body
 ```json
 {
